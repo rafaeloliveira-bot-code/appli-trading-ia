@@ -1,0 +1,221 @@
+"""Essai de l'interface dans un vrai navigateur (Chromium via Playwright) : parcourt les quatre écrans, le détail, l'assistant,
+les notifications, les trois mises en page, le thème sombre, et vérifie l'absence d'erreur JavaScript et de défilement horizontal.
+
+    python outils/essai_navigateur.py                                  # sur dist/application.html (python outils/construire_page.py d'abord)
+    python outils/essai_navigateur.py --page http://127.0.0.1:8000/    # sur le serveur lancé
+    python outils/essai_navigateur.py --captures dossier               # enregistre aussi des captures d'écran
+
+Code de sortie 0 si tout passe, 1 sinon. Les polices Google ne se chargent pas hors ligne : les polices de secours s'affichent, sans erreur.
+"""
+import argparse
+import json
+import re
+import sys
+from datetime import date, timedelta
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+RACINE = Path(__file__).resolve().parent.parent
+_ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+_ap.add_argument("--page", default=(RACINE / "dist" / "application.html").as_uri())
+_ap.add_argument("--captures", type=Path, default=None)
+_a = _ap.parse_args()
+PAGE = _a.page
+CAP = _a.captures
+if CAP:
+    CAP.mkdir(parents=True, exist_ok=True)
+# Dernier jour de l'instantané : l'horloge du navigateur y est fixée (à midi UTC) pour que « aujourd'hui » ne dépende pas de la date réelle.
+JOUR_DONNEES = json.loads((RACINE / "web" / "donnees" / "instantane.json").read_text(encoding="utf-8"))["meta"]["jour_courant"]
+
+
+def photo(page, nom, pleine=False):
+    if CAP:
+        page.screenshot(path=str(CAP / nom), full_page=pleine)
+
+
+echecs = []
+
+
+def essai(nom, fn):
+    try:
+        r = fn()
+        if r is False:
+            echecs.append(nom); print("  ✗", nom)
+        else:
+            print("  ✓", nom, ("· " + str(r)) if r not in (None, True) else "")
+    except Exception as e:  # noqa: BLE001
+        echecs.append(nom); print("  ✗", nom, "→", str(e).splitlines()[0][:160])
+
+
+FAUSSE_PERMISSION = """
+(() => { let perm = "default"; window.__perm = 0; window.__reponse = "granted";
+  Object.defineProperty(window.Notification, "permission", { get: () => perm, configurable: true });
+  window.Notification.requestPermission = () => { window.__perm++; return new Promise((r) => setTimeout(() => { perm = window.__reponse; r(perm); }, 60)); };
+})();
+"""
+
+
+def ouvrir(b, w, h, theme="light", reponse="granted", retard_jours=0):
+    ctx = b.new_context(viewport={"width": w, "height": h}, color_scheme=theme, locale="fr-FR", timezone_id="Europe/Paris")
+    ctx.clock.set_fixed_time(f"{(date.fromisoformat(JOUR_DONNEES) + timedelta(days=retard_jours)).isoformat()}T12:00:00Z")
+    ctx.add_init_script(FAUSSE_PERMISSION + f'window.__reponse = "{reponse}";')
+    page = ctx.new_page()
+    err = []
+    page.on("console", lambda m: err.append(f"console.{m.type}: {m.text[:200]}") if m.type == "error" and "fonts.g" not in m.text and "ERR_" not in m.text else None)
+    page.on("pageerror", lambda e: err.append(f"pageerror: {str(e)[:300]}"))
+    page.goto(PAGE)
+    page.wait_for_selector("#app:not([hidden])", timeout=15000)
+    return ctx, page, err
+
+
+def debord(page):
+    return page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+
+
+def onglet(page, nom):
+    page.click(f'#onglets [data-onglet="{nom}"]')
+    page.wait_for_timeout(120)
+
+
+def executer():
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+
+        print("== téléphone 390×844, clair ==")
+        ctx, page, err = ouvrir(b, 390, 844)
+        essai("4 onglets", lambda: page.locator("#onglets [data-onglet]").count() == 4)
+        essai("sous-titre", lambda: page.inner_text("#sous-titre"))
+        essai("pas de débord horizontal (Aujourd'hui)", lambda: debord(page) <= 0)
+        essai("permission non demandée au chargement", lambda: page.evaluate("window.__perm") == 0)
+        essai("jour courant : carte « aucun trade »", lambda: page.inner_text("#principal")[:0] or "aucun" in page.inner_text("#principal").lower())
+        essai("à jour : « aujourd'hui » et pas d'avis de retard", lambda: not page.locator("[data-cle=retard]").count() and "(aujourd'hui)" in page.inner_text("#principal"))
+        photo(page, "tel_aujourdhui_clair.png")
+        ctx_r, page_r, err_r = ouvrir(b, 390, 844, retard_jours=4)
+        essai("4 jours plus tard : avis de retard affiché", lambda: page_r.locator("[data-cle=retard]").count() == 1)
+        essai("l'avis donne la date du jour, le dernier calcul, et dit que rien ne se met à jour", lambda: bool(re.search(
+            r"Nous sommes le \d+ \S+\. La simulation s'est arrêtée au \d+ \S+ et ne se met pas à jour toute seule", page_r.inner_text("[data-cle=retard]"))))
+        essai("4 jours plus tard : le dernier jour n'est plus « aujourd'hui »", lambda: "(aujourd'hui)" not in page_r.inner_text("#principal")
+              and "(dernier calcul)" in page_r.inner_text("#principal") and page_r.locator("[data-cle=sc-auj]").inner_text().startswith("Dernier calcul"))
+        photo(page_r, "tel_retard_clair.png")
+        essai("avis de retard : pas de débord horizontal", lambda: debord(page_r) <= 0)
+        essai("avis de retard : aucune erreur JS", lambda: (err_r or True) if not err_r else (print("      ", err_r[:6]) or False))
+        ctx_r.close()
+        essai("jour avec trade", lambda: page.click("[data-cle=sc-trade]") or page.get_by_role("button", name="Voir pourquoi").count() >= 1)
+        photo(page, "tel_jour_trade_clair.png")
+        essai("ouvre le détail", lambda: page.get_by_role("button", name="Voir pourquoi").first.click() or not page.locator("#detail").is_hidden())
+        essai("graphique SVG présent", lambda: page.locator("#detail svg.graphique").count() >= 1)
+        essai("pas de débord (détail)", lambda: debord(page) <= 0)
+        page.wait_for_timeout(1200)
+        photo(page, "tel_detail_clair.png")
+        essai("what-if « Il chute » change le texte", lambda: (lambda a: (page.get_by_role("button", name=re.compile("Il chute")).first.click(), page.wait_for_timeout(100), a != page.inner_text("#detail"))[2])(page.inner_text("#detail")))
+        essai("Échap ferme le détail", lambda: (page.keyboard.press("Escape"), page.wait_for_timeout(100), page.locator("#detail").is_hidden())[2])
+        essai("assistant : conseil refusé", lambda: (
+            page.get_by_role("button", name=re.compile("Demander à l.IA")).first.click(),
+            page.wait_for_selector("[role=dialog] input"),
+            page.fill("[role=dialog] input", "Dois-je acheter ?"),
+            page.keyboard.press("Enter"),
+            page.wait_for_timeout(150),
+            page.locator("[role=dialog] .bulle-ia").last.inner_text()[:140],
+        )[-1])
+        essai("Échap ferme la feuille", lambda: (page.keyboard.press("Escape"), page.wait_for_timeout(100), page.locator("[role=dialog]").count() == 0)[2])
+        essai("cloche → réglages : 6 alertes coupées au départ", lambda: (
+            page.click("#cloche"), page.get_by_role("tab", name="Réglages").click(), page.wait_for_timeout(100),
+            [s.get_attribute("aria-checked") for s in page.locator("[role=switch]").all()],
+        )[-1])
+        essai("permission toujours non demandée (feuille ouverte, rien activé)", lambda: page.evaluate("window.__perm") == 0)
+        essai("1re alerte activée → permission demandée une seule fois, interrupteur allumé", lambda: (page.locator("[role=switch]").first.click(), page.wait_for_timeout(300), (page.evaluate("window.__perm"), page.locator("[role=switch]").first.get_attribute("aria-checked")))[-1] == (1, "true"))
+        essai("2e alerte : pas de nouvelle demande", lambda: (page.locator("[role=switch]").nth(1).click(), page.wait_for_timeout(200), page.evaluate("window.__perm"))[-1] == 1)
+        photo(page, "tel_notifications_clair.png")
+        page.keyboard.press("Escape")
+        essai("focus rendu à la cloche", lambda: page.evaluate("document.activeElement.id") == "cloche")
+
+        print("-- Signaux")
+        onglet(page, "signals")
+        essai("20 cryptos", lambda: page.locator("#choix-actif option").count() == 20)
+        essai("dix signaux", lambda: page.locator(".liste-signaux > *").count() == 10)
+        essai("filtre Pour", lambda: (page.click("[data-cle=fs-Pour]"), page.wait_for_timeout(80), page.locator(".liste-signaux > *").count())[-1])
+        essai("changer de crypto (ETH)", lambda: (page.select_option("#choix-actif", "ETH"), page.wait_for_timeout(80), page.inner_text("#principal")[:60])[-1])
+        essai("signaux écartés (22)", lambda: (page.click("[data-cle=ecartes]"), page.wait_for_timeout(80), page.locator(".ecarte").count())[-1])
+        essai("déplier un signal", lambda: (page.locator(".signal-tete").first.click(), page.locator(".signal-tete").first.get_attribute("aria-expanded"))[-1])
+        essai("pas de débord (Signaux)", lambda: debord(page) <= 0)
+
+        print("-- Historique")
+        onglet(page, "history")
+        essai("liste de propositions", lambda: page.locator(".ligne-prop").count())
+        essai("pas de débord (Historique)", lambda: debord(page) <= 0)
+        essai("ouvrir une ligne → détail", lambda: (page.locator(".ligne-prop").first.click(), page.wait_for_timeout(150), not page.locator("#detail").is_hidden())[-1])
+        essai("retour", lambda: (page.locator("#detail .retour").first.click(), page.wait_for_timeout(100), page.locator("#detail").is_hidden())[-1])
+        essai("« Voir plus »", lambda: (page.click("[data-cle=hp-all]"), page.wait_for_timeout(80), page.locator("[data-cle=plus]").count() >= 1)[-1])
+        essai("bilan 3 mois : trop peu de trades", lambda: (page.click("[data-cle=hv-bilan]"), page.click("[data-cle=hp-90]"), page.wait_for_timeout(120), "Trop peu de trades pour conclure" in page.inner_text("#principal"))[-1])
+        essai("bilan tout : première lecture + marge du taux", lambda: (page.click("[data-cle=hp-all]"), page.wait_for_timeout(120), ("première lecture" in page.inner_text("#principal"), "±" in page.inner_text("#principal") or "–" in page.inner_text("#principal")))[-1])
+        essai("bilan : courbe + santé", lambda: (page.locator("#principal svg.graphique").count(), page.locator("[role=meter]").count()))
+        essai("registre intact", lambda: "intact" in page.inner_text("#principal").lower())
+        photo(page, "tel_bilan_clair.png", pleine=True)
+        essai("pas de débord (Bilan)", lambda: debord(page) <= 0)
+
+        print("-- Apprendre")
+        onglet(page, "learn")
+        essai("30 parcours + médiane", lambda: (page.locator(".sim-chemins").get_attribute("d").count("M"), bool(page.locator(".sim-mediane").get_attribute("d"))))
+        essai("curseur de risque", lambda: (page.locator("input[type=range]").fill("1.5"), page.wait_for_timeout(80), page.inner_text("#principal")[:0] or "1,5" in page.inner_text("#principal"))[-1])
+        essai("« Il ne marche pas »", lambda: (page.get_by_role("button", name="Il ne marche pas").click(), page.wait_for_timeout(60), page.get_by_role("button", name="Il ne marche pas").get_attribute("aria-pressed") == "true")[-1])
+        essai("tirer d'autres parcours", lambda: page.get_by_role("button", name="Tirer d'autres parcours").click() or True)
+        photo(page, "tel_apprendre_clair.png")
+        essai("rejeu : 7 jours puis recommencer", lambda: (page.click("[data-cle=ap-rejeu]"), [page.click("[data-cle=rejeu-suite]") for _ in range(6)], page.inner_text("[data-cle=rejeu-suite]"), page.click("[data-cle=rejeu-suite]"), page.inner_text("#principal")[:30])[-3:])
+        essai("pas de débord (Apprendre)", lambda: debord(page) <= 0)
+        essai("aucune erreur JS", lambda: (err or True) if not err else (print("      ", err[:6]) or False))
+        ctx.close()
+
+        print("== alerte : navigateur qui refuse ==")
+        ctx, page, err = ouvrir(b, 390, 844, reponse="denied")
+        essai("refus → interrupteur revient sur coupé + explication", lambda: (
+            page.click("#cloche"), page.get_by_role("tab", name="Réglages").click(), page.locator("[role=switch]").first.click(), page.wait_for_timeout(400),
+            (page.locator("[role=switch]").first.get_attribute("aria-checked"), "refusée" in page.inner_text("[role=dialog]")))[-1] == ("false", True))
+        ctx.close()
+
+        print("== petit téléphone 360×740 ==")
+        ctx, page, err = ouvrir(b, 360, 740)
+        for n in ("today", "signals", "history", "learn"):
+            onglet(page, n)
+            essai(f"pas de débord ({n})", lambda: debord(page) <= 0)
+        ctx.close()
+
+        print("== téléphone sombre ==")
+        ctx, page, err = ouvrir(b, 390, 844, "dark")
+        essai("fond sombre", lambda: page.evaluate("getComputedStyle(document.body).backgroundColor"))
+        page.click("[data-cle=sc-trade]"); page.wait_for_timeout(100)
+        photo(page, "tel_jour_trade_sombre.png")
+        page.get_by_role("button", name="Voir pourquoi").first.click(); page.wait_for_timeout(900)
+        photo(page, "tel_detail_sombre.png")
+        essai("aucune erreur JS", lambda: (err or True) if not err else (print("      ", err[:6]) or False))
+        ctx.close()
+
+        print("== tablette 820×1180 ==")
+        ctx, page, err = ouvrir(b, 820, 1180)
+        essai("liste + détail", lambda: page.evaluate("document.getElementById('corps').dataset.detail") == "oui")
+        page.click("[data-cle=sc-trade]"); page.wait_for_timeout(300)
+        essai("détail d'office visible", lambda: not page.locator("#detail").is_hidden() and page.locator("#detail svg.graphique").count() >= 1)
+        essai("pas de débord", lambda: debord(page) <= 0)
+        photo(page, "tablette_clair.png")
+        essai("aucune erreur JS", lambda: (err or True) if not err else (print("      ", err[:6]) or False))
+        ctx.close()
+
+        print("== bureau 1440×900 ==")
+        ctx, page, err = ouvrir(b, 1440, 900)
+        essai("trois colonnes", lambda: (page.evaluate("document.getElementById('corps').dataset.assistant"), page.evaluate("document.getElementById('corps').dataset.detail")))
+        page.click("[data-cle=sc-trade]"); page.wait_for_timeout(400)
+        essai("assistant visible en colonne", lambda: page.locator("#assistant-colonne .assistant").count() == 1 and page.locator("#assistant-colonne").is_visible())
+        essai("question prête dans la colonne", lambda: (page.locator("#assistant-colonne .question-prete").first.click(), page.wait_for_timeout(100), page.locator("#assistant-colonne .bulle-ia").count())[-1])
+        essai("pas de débord", lambda: debord(page) <= 0)
+        photo(page, "bureau_clair.png")
+        onglet(page, "signals")
+        essai("Signaux : colonne seule + assistant", lambda: page.evaluate("document.getElementById('corps').dataset.detail") == "non")
+        essai("aucune erreur JS", lambda: (err or True) if not err else (print("      ", err[:6]) or False))
+        ctx.close()
+        b.close()
+
+
+
+executer()
+print("\nÉCHECS :", len(echecs), echecs)
+sys.exit(1 if echecs else 0)

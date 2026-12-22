@@ -1,0 +1,15 @@
+# Moteur et serveur
+numpy>=2.0
+pandas>=3.0
+scipy>=1.11
+starlette>=1.0
+uvicorn>=0.30
+cryptography>=42
+
+# Facultatif : envoi réel des alertes poussées (sans lui, elles sont gardées dans une boîte d'envoi)
+# pywebpush>=2.0
+
+# Développement et tests
+pytest>=8
+playwright>=1.45   # test de l'interface dans Chromium (ignoré s'il manque)
+Pillow>=10         # outils/icones.py seulement

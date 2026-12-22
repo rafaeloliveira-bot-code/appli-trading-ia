@@ -1,0 +1,73 @@
+name: Mise à jour quotidienne
+
+# Le calcul de 09:00 (heure de Paris) se fait vers 09:20. GitHub compte en UTC, sans changement d'heure : 07:20 UTC tombe à
+# 09:20 à Paris l'été, 08:20 UTC à 09:20 l'hiver. L'autre déclenchement ne trouve rien à faire (le calcul du jour existe déjà).
+# GitHub peut retarder, voire sauter, un déclenchement planifié quand il est chargé : d'où les deux.
+on:
+  schedule:
+    - cron: "20 7 * * *"
+    - cron: "20 8 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: mise-a-jour
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  calcul:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      pret: ${{ steps.calcul.outputs.pret }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Installer
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet numpy pandas scipy
+      - name: Calculer
+        id: calcul
+        run: |
+          .venv/bin/python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json
+          if [ -f instantane.json ]; then echo "pret=oui" >> "$GITHUB_OUTPUT"; else echo "pret=non" >> "$GITHUB_OUTPUT"; fi
+      - name: Enregistrer le journal
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add donnees/journal.db
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau dans le journal."
+          else
+            git commit -m "Journal : calcul du $(date -u +%F)"
+            git push
+          fi
+      - name: Préparer la page
+        if: steps.calcul.outputs.pret == 'oui'
+        run: .venv/bin/python outils/preparer_hebergement.py --instantane instantane.json --sortie dist/site --zip dist/site.zip
+      - name: Configurer Pages
+        if: steps.calcul.outputs.pret == 'oui'
+        uses: actions/configure-pages@v5
+      - name: Envoyer la page
+        if: steps.calcul.outputs.pret == 'oui'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/site
+
+  deploiement:
+    needs: calcul
+    if: needs.calcul.outputs.pret == 'oui'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - name: Mettre la page en ligne
+        id: deploiement
+        uses: actions/deploy-pages@v4

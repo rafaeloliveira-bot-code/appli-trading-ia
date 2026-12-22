@@ -1,0 +1,67 @@
+"""Un faux Coinbase Exchange et un faux alternative.me, bâtis sur les bougies d'un marché fictif.
+
+`FauxCoinbase` imite ce que la documentation de Coinbase décrit et ce que `appli.donnees.reel` suppose : au plus 300 bougies par
+requête, de la plus récente à la plus ancienne, une ligne [heure, bas, haut, ouverture, clôture, volume] par heure ayant eu des
+échanges. Il sert de `lire(url, params)`. Aucun réseau. Ce n'est PAS la vraie API : il ne prouve que la logique de ce côté-ci.
+"""
+from __future__ import annotations
+
+import math
+
+import pandas as pd
+
+from appli.donnees.marche import UNE_HEURE
+from appli.donnees.reel import COINBASE, FEAR_GREED, ErreurSource, ProduitIntrouvable
+
+
+class FauxCoinbase:
+    def __init__(self, marche, *, maintenant=None, trous=(), absents=(), debut_tardif=None, fin_ancienne=None, fin_incluse=True,
+                 sans_fear_greed=False):
+        self.m = marche
+        self.maintenant = pd.Timestamp(maintenant) if maintenant is not None else marche.idx[-1]
+        self.trous = {pd.Timestamp(t) for t in trous}  # heures sans bougie, pour tous les produits
+        self.absents = set(absents)  # symboles que Coinbase ne cote pas
+        self.debut_tardif = {s: pd.Timestamp(t) for s, t in (debut_tardif or {}).items()}  # symbole -> premier relevé
+        self.fin_ancienne = pd.Timestamp(fin_ancienne) if fin_ancienne is not None else None  # plus aucune bougie après cet instant
+        self.fin_incluse = fin_incluse  # `end` compris dans la réponse, ou non
+        self.sans_fear_greed = sans_fear_greed
+        self.appels: list[tuple] = []
+
+    def __call__(self, url, params=None):
+        params = dict(params or {})
+        self.appels.append((url, params))
+        if url == f"{COINBASE}/products":
+            return [{"id": f"{s}-USD", "base_currency": s, "quote_currency": "USD", "status": "online"}
+                    for s in self.m.symboles if s not in self.absents]
+        if url == FEAR_GREED:
+            return self._fear_greed(int(params["limit"]))
+        symbole = url.split("/products/")[1].split("-")[0]
+        if symbole in self.absents:
+            raise ProduitIntrouvable(f"{url} : introuvable (HTTP 404)")
+        debut, fin = pd.Timestamp(params["start"]), pd.Timestamp(params["end"])
+        assert fin - debut <= 299 * UNE_HEURE, "Coinbase refuse plus de 300 bougies par requête"
+        k = self.m.col(symbole)
+        i0 = self.m.idx.searchsorted(debut, side="left")
+        i1 = self.m.idx.searchsorted(fin, side="right" if self.fin_incluse else "left")
+        premier = self.debut_tardif.get(symbole)
+        lignes = []
+        for i in range(i0, i1):
+            t = self.m.idx[i]
+            if t in self.trous or (premier is not None and t < premier) or (self.fin_ancienne is not None and t > self.fin_ancienne):
+                continue
+            o, h, l, c, v = (float(a[i, k]) for a in (self.m.o, self.m.h, self.m.l, self.m.c, self.m.v))
+            lignes.append([int(t.timestamp()), l, h, o, c, v / c])
+        return lignes[::-1]
+
+    @staticmethod
+    def valeur_fear_greed(jour: pd.Timestamp) -> int:
+        return int(round(50 + 40 * math.sin(jour.toordinal() / 5)))
+
+    def _fear_greed(self, limite: int) -> dict:
+        if self.sans_fear_greed:
+            raise ErreurSource(f"{FEAR_GREED} : HTTP 503 après 5 essais")
+        dernier = self.maintenant.normalize()
+        jours = [dernier - pd.Timedelta(days=k) for k in range(limite)]
+        return {"name": "Fear and Greed Index", "metadata": {"error": None},
+                "data": [{"value": str(self.valeur_fear_greed(j)), "value_classification": "Neutral", "timestamp": str(int(j.timestamp()))}
+                         for j in jours]}

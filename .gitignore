@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.venv/
+dist/
+instantane.json
+instantane.json.tmp
+# journaux de la simulation et du serveur local, à la racine seulement : donnees/journal.db, lui, est enregistré par le calcul quotidien
+/journal.db
+/donnees_simulation.db
+*.pem

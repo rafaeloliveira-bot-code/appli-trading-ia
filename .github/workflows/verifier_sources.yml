@@ -1,0 +1,22 @@
+name: Vérifier les sources de données
+
+# À lancer à la main (Actions, puis « Run workflow »). Ne calcule rien : dit si les sources répondent depuis les serveurs
+# de GitHub et quelles bourses cotent les 20 actifs. Le résultat s'affiche sur la page de l'exécution.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Installer
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet numpy pandas scipy
+      - name: Vérifier les sources
+        run: .venv/bin/python -m appli.mise_a_jour --verifier

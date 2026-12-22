@@ -1,0 +1,69 @@
+# Mise à jour automatique
+
+Ce guide dit pourquoi la page publiée ne bouge pas aujourd'hui, ce qui est prêt pour qu'elle se mette à jour chaque jour avec des données réelles, ce qu'il reste à faire de votre côté, et ce qui n'a pas été vérifié.
+
+## Pourquoi les jours n'avancent pas aujourd'hui
+
+- Les données de la page publiée sont **inventées** : un marché simulé (`appli/donnees/marche_fictif.py`) qui s'arrête au 17 décembre 2026. Le dernier trade proposé date du 18 novembre 2026.
+- Rien ne tourne chaque jour : la page publiée est un fichier. Le plan gratuit de Claude n'a pas de tâche planifiée.
+- La page compare le dernier jour calculé à la date réelle à Paris et le dit (« Dernier calcul : 17 déc. », voir `docs/interface.md`). Elle ne fabrique jamais de nouveau jour.
+- Un jour sans proposition est normal : la simulation a donné 159 propositions pour 1 082 calculs (environ 15 %).
+
+## Ce qui est prêt, et pas encore essayé contre les vraies API
+
+| Pièce | Rôle |
+|---|---|
+| `appli/donnees/reel.py` | prix à l'heure des 20 actifs (Coinbase Exchange) et indice Fear & Greed (alternative.me). Une heure sans échange devient une bougie plate. Arrêt net si un actif manque, commence trop tard ou a des bougies trop anciennes |
+| `appli/mise_a_jour.py` | un passage : télécharge, fait les calculs de 09:00 (Paris) qui manquent, fait avancer les trades, vérifie la chaîne du journal, écrit l'instantané. `--verifier` teste les sources sans rien calculer |
+| `.github/workflows/verifier_sources.yml` | à lancer d'abord, à la main : dit si les sources répondent depuis GitHub et quelles bourses cotent les 20 actifs |
+| `.github/workflows/mise_a_jour.yml` | tous les jours vers 09:20 à Paris, et à la demande : calcule, enregistre `donnees/journal.db`, met la page en ligne sur GitHub Pages |
+
+`tests/test_reel.py` joue les API avec de fausses réponses bâties sur le marché fictif (`tests/faux_coinbase.py`). Cela prouve la logique de ce côté-ci, pas que Coinbase ou alternative.me répondent ainsi : la page de documentation de Coinbase ne précise ni le format des dates ni l'ordre des bougies. Le code ne dépend ni de l'un ni de l'autre. Un test a d'ailleurs trouvé un défaut : si `end` est exclu, la dernière heure d'un lot manquait. C'est corrigé.
+
+## Ce que vous faites (depuis l'iPhone)
+
+1. Créer un compte GitHub gratuit.
+2. Le relier à Claude : `claude.ai/customize/connectors/integration-github`.
+3. Créer un dépôt **public** vide (« New repository », sans README) et donner son nom.
+
+Je l'ajoute à la session et j'y envoie le code. Je n'ai pas pu confirmer que l'envoi marche depuis mon espace de travail, dont le réseau est coupé. Puis :
+
+4. Dans le dépôt : Settings, Pages, Source : **GitHub Actions**.
+5. Onglet Actions, « Vérifier les sources de données », Run workflow. Le résultat est un tableau sur la page de l'exécution. Si Coinbase ne suffit pas pour les 20 actifs, copiez-moi ce tableau : il faudra une autre bourse pour les actifs manquants (l'actif ne sera jamais retiré en silence).
+6. Onglet Actions, « Mise à jour quotidienne », Run workflow, **après 09:30 heure de Paris** (avant, il n'y a pas encore de calcul du jour et rien n'est publié). L'adresse de la page est dans le résultat du job « deploiement ».
+7. Ensuite, tout se fait seul, une fois par jour.
+
+Si une exécution échoue, GitHub vous écrit. Ouvrez-la et copiez ici les lignes en rouge : je ne peux pas les lire d'ici.
+
+## Ce que la page montre avec des données réelles
+
+- Libellé « Données réelles · règle non validée ». Plus aucun « simulé », « fictif » ni « démonstration ». Pas de prix en direct inventé : le prix reste celui du calcul.
+- Règle **v1.0-prix**, mode **direct** : le bilan est à part et ne se mêle jamais à celui de la simulation.
+- Le journal **commence le jour du premier passage** : rien n'est rejoué dans le passé. Pendant des mois, le bilan dira « Trop peu de trades pour conclure » (moins de 100).
+- Avis de retard : un jour d'écart n'est signalé qu'à partir de midi (le calcul vient après minuit) ; deux jours d'écart, toujours.
+
+## Cinq signaux sur dix
+
+- **Lus** : tendance, momentum, taille selon la volatilité, classement (ces quatre-là n'ont besoin que des prix), et Fear & Greed (alternative.me, dont la source est citée comme ses conditions l'exigent).
+- **« Indisponibles », donc hors du calcul** : coût moyen des détenteurs récents, prix réalisé et MVRV, pertes réalisées, funding avec open interest, base CME. Aucune source gratuite connue. Le funding demande en plus un an d'historique d'open interest.
+
+Conséquences :
+- Le régime de marché s'affiche « indisponible » : la règle ne réduit plus le risque en marché baissier.
+- Les filtres qui peuvent écarter une proposition (MVRV, pertes réalisées, funding, base CME) ne jouent plus. La règle est moins sélective : beaucoup de propositions n'est pas un bon signe.
+- Le taux de réussite de la simulation (37,8 % sur un marché inventé) ne s'applique pas à cette règle.
+
+## Limites et points ouverts
+
+- **Public** : le dépôt est public (Pages est gratuit pour les dépôts publics), donc propositions et journal sont visibles par qui connaît l'adresse.
+- **Journal** : fichier SQLite enregistré dans le dépôt après chaque calcul. Les anciennes lignes ne changent jamais (un test le vérifie) ; une chaîne d'empreintes sha256 détecte toute altération et arrête la publication.
+- **Charge** : environ 800 requêtes publiques par passage (460 jours de bougies, 20 actifs, lots de 300 heures), avec une pause de 0,12 s entre deux. Quelques minutes.
+- **Heure** : le cron de GitHub est en UTC. Deux déclenchements (07:20 et 08:20 UTC) couvrent l'heure d'été et l'heure d'hiver ; un test vérifie que l'un des deux tombe entre 09:00 et midi à Paris toute l'année. GitHub peut retarder, voire sauter, un déclenchement : le passage suivant refait les jours manqués avec les données de l'époque, sans regard vers le futur.
+- **Dépôt inactif** : GitHub désactive parfois les déclenchements planifiés d'un dépôt resté inactif (durée non confirmée). Si les jours cessent d'avancer, réactivez le workflow dans l'onglet Actions.
+- **Pannes** : une panne de Fear & Greed ne bloque pas le calcul (le signal est « Indisponible »). Une panne des prix l'arrête et rien n'est publié.
+- **Pas fait** : funding et open interest, base CME, données on-chain ; alertes poussées sur le téléphone ; rejeu des signaux sur l'historique réel (nécessaire avant de traiter une proposition comme fiable) ; bourse de repli pour un actif que Coinbase ne coterait pas.
+
+## Autres voies
+
+- **Tâche planifiée Claude** : demande un plan payant (non disponible sur le plan gratuit) et l'accès réseau aux sources de données.
+- **Un ordinateur ou un serveur qui reste allumé** : `python -m appli.mise_a_jour` chaque jour (cron, planificateur de tâches), puis `outils/preparer_hebergement.py` et une mise en ligne du dossier `dist/site/`.
+- **Faire avancer la simulation avec le calendrier** : non retenu. Ce serait des jours et des trades inventés présentés comme ceux du jour.

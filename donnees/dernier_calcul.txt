@@ -1,3 +1,3 @@
-Passage du 2026-12-22 à 09:00 UTC
+Passage du 2026-12-22 à 12:29 UTC
 
-ÉCHEC : BNB-USD : premier relevé le 2025-10-01, il en faut un dès le 2025-09-18
+ÉCHEC : https://api.exchange.coinbase.com/products/TRX-USD/candles?granularity=3600&start=2025-10-18T00%3A00%3A00Z&end=2025-10-30T11%3A00%3A00Z : introuvable (HTTP 404)

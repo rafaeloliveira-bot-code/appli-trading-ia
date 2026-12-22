@@ -1,12 +1,12 @@
-Contrôle du 2026-12-22 à 12:24 UTC
+Contrôle du 2026-12-22 à 12:29 UTC
 
-### Sources de données, essai du 2026-12-22 12:24 UTC
+### Sources de données, essai du 2026-12-22 12:29 UTC
 
 | Actif | Coinbase | Kraken | Bitstamp | OKX | KuCoin | Binance | Historique Coinbase |
 |---|---|---|---|---|---|---|---|
 | BTC | oui | oui | oui | oui | oui | inaccessible | ok |
 | ETH | oui | oui | oui | oui | oui | inaccessible | ok |
-| BNB | oui | oui | oui | oui | oui | inaccessible | absent |
+| BNB | oui | oui | oui | oui | oui | inaccessible | COURT : depuis le 2025-10-22 (426 j sur 430) |
 | SOL | oui | oui | oui | oui | oui | inaccessible | ok |
 | XRP | oui | oui | oui | oui | oui | inaccessible | ok |
 | ADA | oui | oui | oui | oui | oui | inaccessible | ok |

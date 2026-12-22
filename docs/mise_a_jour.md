@@ -57,11 +57,13 @@ Conséquences :
 
 - **Public** : le dépôt est public (Pages est gratuit pour les dépôts publics), donc propositions et journal sont visibles par qui connaît l'adresse.
 - **Journal** : fichier SQLite enregistré dans le dépôt après chaque calcul. Les anciennes lignes ne changent jamais (un test le vérifie) ; une chaîne d'empreintes sha256 détecte toute altération et arrête la publication.
-- **Charge** : environ 800 requêtes publiques par passage (460 jours de bougies, 20 actifs, lots de 300 heures), avec une pause de 0,12 s entre deux. Quelques minutes.
+- **Charge** : environ 700 requêtes publiques par passage (430 jours de bougies, 20 actifs, lots de 300 heures), avec une pause de 0,12 s entre deux. Quelques minutes.
 - **Heure** : le cron de GitHub est en UTC. Deux déclenchements (07:20 et 08:20 UTC) couvrent l'heure d'été et l'heure d'hiver ; un test vérifie que l'un des deux tombe entre 09:00 et midi à Paris toute l'année. GitHub peut retarder, voire sauter, un déclenchement : le passage suivant refait les jours manqués avec les données de l'époque, sans regard vers le futur.
 - **Dépôt inactif** : GitHub désactive parfois les déclenchements planifiés d'un dépôt resté inactif (durée non confirmée). Si les jours cessent d'avancer, réactivez le workflow dans l'onglet Actions.
 - **Pannes** : une panne de Fear & Greed ne bloque pas le calcul (le signal est « Indisponible »). Une panne des prix l'arrête et rien n'est publié.
 - **Pas fait** : funding et open interest, base CME, données on-chain ; alertes poussées sur le téléphone ; rejeu des signaux sur l'historique réel (nécessaire avant de traiter une proposition comme fiable) ; bourse de repli pour un actif que Coinbase ne coterait pas.
+- **Actifs récents** : Coinbase ne cote BNB que depuis le 1er octobre 2025 (447 jours au 22 décembre 2026). Le recul demandé est donc de 430 jours : 400 pour les indicateurs, 30 de marge pour rattraper des passages manqués. Avec 460 jours, le premier essai réel a échoué sur BNB (compte rendu du 22 décembre 2026). Un actif plus récent encore, ou que Coinbase ne cote pas, arrête le passage ; le compte rendu les liste tous d'un coup, avec la date de leur premier relevé.
+- **Relance à chaque envoi de code** : un envoi dans `appli/`, `web/` ou `outils/` relance le passage (et un envoi dans `appli/donnees/` ou `appli/mise_a_jour.py` relance aussi le contrôle des sources). La page se met à jour sans clic, et les comptes rendus du dépôt disent si la correction a marché. Les envois du robot lui-même ne relancent rien.
 
 ## Autres voies
 

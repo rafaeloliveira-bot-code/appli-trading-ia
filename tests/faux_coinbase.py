@@ -39,6 +39,8 @@ class FauxCoinbase:
         if symbole in self.absents:
             raise ProduitIntrouvable(f"{url} : introuvable (HTTP 404)")
         debut, fin = pd.Timestamp(params["start"]), pd.Timestamp(params["end"])
+        if int(params["granularity"]) == 86400:
+            return self._a_la_journee(symbole, debut, fin)
         assert fin - debut <= 299 * UNE_HEURE, "Coinbase refuse plus de 300 bougies par requête"
         k = self.m.col(symbole)
         i0 = self.m.idx.searchsorted(debut, side="left")
@@ -51,6 +53,23 @@ class FauxCoinbase:
                 continue
             o, h, l, c, v = (float(a[i, k]) for a in (self.m.o, self.m.h, self.m.l, self.m.c, self.m.v))
             lignes.append([int(t.timestamp()), l, h, o, c, v / c])
+        return lignes[::-1]
+
+    def _a_la_journee(self, symbole, debut, fin):
+        """Bougies d'une journée, de la plus récente à la plus ancienne ; seul `debut_tardif` est imité."""
+        assert fin - debut <= 299 * pd.Timedelta(days=1), "Coinbase refuse plus de 300 bougies par requête"
+        k, premier = self.m.col(symbole), self.debut_tardif.get(symbole)
+        lignes, jour = [], debut.normalize()
+        while jour < fin:
+            i0 = self.m.idx.searchsorted(jour, side="left")
+            i1 = self.m.idx.searchsorted(jour + pd.Timedelta(days=1), side="left")
+            heures = [i for i in range(i0, i1) if premier is None or self.m.idx[i] >= premier]
+            if heures:
+                bas = min(float(self.m.l[i, k]) for i in heures)
+                haut = max(float(self.m.h[i, k]) for i in heures)
+                volume = sum(float(self.m.v[i, k]) / float(self.m.c[i, k]) for i in heures)
+                lignes.append([int(jour.timestamp()), bas, haut, float(self.m.o[heures[0], k]), float(self.m.c[heures[-1], k]), volume])
+            jour += pd.Timedelta(days=1)
         return lignes[::-1]
 
     @staticmethod

@@ -3,11 +3,21 @@ name: Mise à jour quotidienne
 # Le calcul de 09:00 (heure de Paris) se fait vers 09:20. GitHub compte en UTC, sans changement d'heure : 07:20 UTC tombe à
 # 09:20 à Paris l'été, 08:20 UTC à 09:20 l'hiver. L'autre déclenchement ne trouve rien à faire (le calcul du jour existe déjà).
 # GitHub peut retarder, voire sauter, un déclenchement planifié quand il est chargé : d'où les deux.
+# Un envoi de code (appli, web, outils, ce fichier) relance aussi le passage : la page se met à jour sans qu'on clique, et le compte
+# rendu (donnees/dernier_calcul.txt) dit tout de suite si la correction a marché. Les envois du robot lui-même (donnees/) ne
+# déclenchent rien : GitHub ne relance pas un workflow depuis les envois faits par son propre jeton.
 on:
   schedule:
     - cron: "20 7 * * *"
     - cron: "20 8 * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "appli/**"
+      - "web/**"
+      - "outils/**"
+      - ".github/workflows/mise_a_jour.yml"
 
 concurrency:
   group: mise-a-jour

@@ -248,14 +248,18 @@ def test_les_codes_de_sortie(monkeypatch, capsys):
 
 # --------------------------------------------------------------------------------------------------------- contrôle des sources
 
-def _lire_sources(*, manque_sur_coinbase=(), fear_greed_ok=True):
+def _lire_sources(*, manque_sur_coinbase=(), fear_greed_ok=True, courts=None):
+    courts = courts or {}  # actif -> premier jour que Coinbase en donne (« 2025-10-01 »)
     jour = int(pd.Timestamp("2026-06-15", tz="UTC").timestamp())
 
     def lire(url, params=None):
         if url == f"{COINBASE}/products":
             return [{"base_currency": s, "quote_currency": "USD", "status": "online"} for s in SYMBOLES if s not in manque_sur_coinbase]
         if "/candles" in url:
-            return [[jour, 1.0, 2.0, 1.5, 1.8, 3.0]]
+            debut, fin = pd.Timestamp(params["start"]), pd.Timestamp(params["end"])
+            symbole = url.split("/products/")[1].split("-")[0]
+            premier = pd.Timestamp(courts[symbole], tz="UTC") if symbole in courts else debut
+            return [[int(premier.timestamp()), 1.0, 2.0, 1.5, 1.8, 3.0]] if debut <= premier < fin else []
         if url == FEAR_GREED:
             if not fear_greed_ok:
                 raise ErreurSource(f"{url} : HTTP 503 après 5 essais")
@@ -298,6 +302,48 @@ def test_le_controle_est_vert_quand_coinbase_suffit(monkeypatch):
     assert "À régler avant le premier calcul : Fear & Greed." in sortie[0] and "ne répond pas" in sortie[0]
 
 
+def test_le_controle_dit_depuis_quand_coinbase_donne_un_actif_trop_recent(monkeypatch):
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    sortie = []
+    code = verifier_sources(_lire_sources(courts={"BNB": "2025-10-01", "TRX": "2026-05-20"}), maintenant=MAINTENANT, ecrire=sortie.append,
+                            dormir=rapide)
+    texte = sortie[0]
+    assert code == 1 and "| BNB | oui | non | non | oui | oui | inaccessible | COURT : depuis le 2025-10-01 (257 j sur 430) |" in texte
+    assert "| TRX | oui | oui | non | oui | non | inaccessible | COURT : depuis le 2026-05-20 (26 j sur 430) |" in texte
+    assert "À régler avant le premier calcul : BNB, TRX." in texte
+    assert "| BTC | oui | oui | oui | oui | non | inaccessible | ok |" in texte
+
+
+def test_le_marche_reel_liste_d_un_coup_tous_les_actifs_en_defaut(marche):
+    faux = FauxCoinbase(marche, debut_tardif={"BNB": pd.Timestamp("2025-10-01T00:00:00Z"), "SOL": pd.Timestamp("2026-01-01T00:00:00Z")},
+                        absents={"TRX"})
+    with pytest.raises(HistoriqueInsuffisant) as e:
+        marche_reel(DEBUT, FIN, faux, pause=0, dormir=rapide)
+    texte = str(e.value)
+    assert texte.startswith("3 actifs en défaut : ") and all(p in texte for p in ("BNB-USD", "SOL-USD", "TRX-USD"))
+    assert "premier relevé le 2025-10-01 (257 jours d'historique)" in texte and "introuvable" in texte
+    # un seul défaut : le message est celui de l'actif, et le type d'erreur ne change pas
+    with pytest.raises(ProduitIntrouvable) as e2:
+        marche_reel(DEBUT, FIN, FauxCoinbase(marche, absents={"TRX"}), pause=0, dormir=rapide)
+    assert "TRX-USD" in str(e2.value) and "actifs en défaut" not in str(e2.value)
+    # une panne de la source, elle, arrête tout de suite
+    def panne(url, params=None):
+        raise ErreurSource(f"{url} : HTTP 451 (région refusée)")
+    with pytest.raises(ErreurSource, match="451"):
+        marche_reel(DEBUT, FIN, panne, pause=0, dormir=rapide)
+
+
+def test_bnb_tient_dans_la_profondeur_par_defaut_de_430_jours(marche):
+    """Le cas réel du 22 décembre 2026 : BNB n'a que 447 jours chez Coinbase, et 460 jours de recul faisaient tout échouer."""
+    assert mise_a_jour.JOURS_DE_BOUGIES == 430 and mise_a_jour.JOURS_DE_BOUGIES > 400  # 400 : exigence des indicateurs
+    maintenant = pd.Timestamp("2026-12-22T08:00:00Z")
+    fin = maintenant.floor("h")
+    for jours, attendu in ((460, False), (430, True)):
+        debut = (fin - pd.Timedelta(days=jours)).normalize()
+        premier = pd.Timestamp("2025-10-01T00:00:00Z")  # BNB-USD chez Coinbase
+        assert (premier - debut <= reel.TOLERANCE_DEBUT) is attendu, (jours, debut)
+
+
 # ------------------------------------------------------------------------------------------------------------ fichiers GitHub
 
 def _declencheurs(doc):
@@ -311,6 +357,12 @@ def test_les_fichiers_github_sont_coherents():
     ver_texte = (dossier / "verifier_sources.yml").read_text(encoding="utf-8")
     maj, ver = yaml.safe_load(maj_texte), yaml.safe_load(ver_texte)
     assert "workflow_dispatch" in _declencheurs(maj) and "workflow_dispatch" in _declencheurs(ver)  # le bouton « Run workflow »
+    # un envoi de code relance l'essai tout seul ; jamais sur donnees/, que les workflows écrivent eux-mêmes
+    for doc in (maj, ver):
+        envoi = _declencheurs(doc)["push"]
+        assert envoi["branches"] == ["main"] and envoi["paths"] and not any(p.startswith("donnees") for p in envoi["paths"])
+    assert "appli/**" in _declencheurs(maj)["push"]["paths"] and ".github/workflows/mise_a_jour.yml" in _declencheurs(maj)["push"]["paths"]
+    assert ".github/workflows/verifier_sources.yml" in _declencheurs(ver)["push"]["paths"]
     assert [c["cron"] for c in _declencheurs(maj)["schedule"]] == ["20 7 * * *", "20 8 * * *"]
     assert maj["permissions"] == {"contents": "write"} and ver["permissions"] == {"contents": "write"}  # les deux gardent leur compte rendu dans le dépôt
     deploiement = maj["jobs"]["deploiement"]

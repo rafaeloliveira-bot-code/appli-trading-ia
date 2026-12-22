@@ -109,7 +109,8 @@ def bougies_coinbase(produit: str, debut, fin, lire=lire_http, *, pause: float =
     if not np.isfinite(prix).all() or (prix <= 0).any():
         raise ErreurSource(f"{produit} : des prix nuls, négatifs ou absents")
     if df.index[0] - debut > TOLERANCE_DEBUT:
-        raise HistoriqueInsuffisant(f"{produit} : premier relevé le {df.index[0]:%Y-%m-%d}, il en faut un dès le {debut:%Y-%m-%d}")
+        raise HistoriqueInsuffisant(f"{produit} : premier relevé le {df.index[0]:%Y-%m-%d} ({(dernier - df.index[0]).days} jours "
+                                    f"d'historique), il en faut un dès le {debut:%Y-%m-%d} ({(dernier - debut).days} jours)")
     if dernier - df.index[-1] > TOLERANCE_FIN:
         raise HistoriqueInsuffisant(f"{produit} : dernière bougie le {df.index[-1]:%Y-%m-%d %H:%M} UTC, trop ancienne pour le {_iso(fin)}")
 
@@ -126,8 +127,19 @@ def bougies_coinbase(produit: str, debut, fin, lire=lire_http, *, pause: float =
 
 
 def marche_reel(debut, fin, lire=lire_http, *, symboles=SYMBOLES, produits=PRODUITS, pause: float = 0.12, dormir=time.sleep) -> Marche:
-    """Le marché des actifs suivis, à l'heure. Le volume est converti en dollars (volume de l'actif × clôture)."""
-    series = {s: bougies_coinbase(produits[s], debut, fin, lire, pause=pause, dormir=dormir) for s in symboles}
+    """Le marché des actifs suivis, à l'heure. Le volume est converti en dollars (volume de l'actif × clôture).
+
+    Un actif introuvable ou trop récent n'arrête pas la boucle : on les liste tous d'un coup, pour qu'un seul essai dise tout ce
+    qui manque. Une panne de la source (réseau, région refusée, limite de débit) arrête, elle, tout de suite."""
+    series, defauts = {}, []
+    for s in symboles:
+        try:
+            series[s] = bougies_coinbase(produits[s], debut, fin, lire, pause=pause, dormir=dormir)
+        except (ProduitIntrouvable, HistoriqueInsuffisant) as e:
+            defauts.append(e)
+    if defauts:
+        message = str(defauts[0]) if len(defauts) == 1 else f"{len(defauts)} actifs en défaut : " + " ; ".join(str(e) for e in defauts)
+        raise type(defauts[0])(message) from defauts[0]
 
     def pile(col):
         return np.column_stack([series[s][col].to_numpy() for s in symboles])

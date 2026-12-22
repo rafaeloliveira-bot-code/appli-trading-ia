@@ -3,8 +3,15 @@ name: Vérifier les sources de données
 # À lancer à la main (Actions, puis « Run workflow »). Ne calcule rien : dit si les sources répondent depuis les serveurs
 # de GitHub et quelles bourses cotent les 20 actifs. Le résultat s'affiche sur la page de l'exécution et il est aussi
 # enregistré dans le dépôt (donnees/verification_sources.txt), où on peut le relire sans passer par l'interface.
+# Il se relance aussi tout seul quand le code qui lit les sources change (appli/donnees, appli/mise_a_jour.py, ce fichier).
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "appli/donnees/**"
+      - "appli/mise_a_jour.py"
+      - ".github/workflows/verifier_sources.yml"
 
 permissions:
   contents: write

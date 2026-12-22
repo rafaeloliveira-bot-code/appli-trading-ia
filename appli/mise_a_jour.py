@@ -3,7 +3,7 @@
     python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json
     python -m appli.mise_a_jour --verifier
 
-À chaque passage : télécharge les bougies à l'heure des 460 derniers jours, ouvre le journal (le crée au premier passage), fait les
+À chaque passage : télécharge les bougies à l'heure des 430 derniers jours, ouvre le journal (le crée au premier passage), fait les
 calculs de 09:00 (heure de Paris) qui manquent, fait avancer les trades en cours, vérifie la chaîne du journal, puis écrit l'instantané
 que la page lit. Le journal ne se récrit jamais : ce programme n'y ajoute que de nouvelles lignes.
 
@@ -31,7 +31,10 @@ from .instantane import construire, en_json
 from .journal import Journal
 from .service import Application
 
-JOURS_DE_BOUGIES = 460  # un peu plus que `jours_historique_min` (400) : les indicateurs ont besoin de ce recul
+# `jours_historique_min` (400) : les indicateurs ont besoin de ce recul, plus 30 jours de marge pour rattraper des passages manqués.
+# Coinbase ne cote BNB que depuis le 1er octobre 2025 (447 jours le 22 décembre 2026) : 460 jours de bougies faisaient échouer le
+# premier essai sur GitHub. Cette marge grandit chaque jour pour BNB, puisque son historique s'allonge.
+JOURS_DE_BOUGIES = 430
 
 
 class JournalAltere(RuntimeError):
@@ -108,6 +111,28 @@ def _cotes(nom: str, lire):
         return None, f"réponse inattendue ({type(e).__name__})"
 
 
+def _profondeur(symbole: str, lire, debut: pd.Timestamp, maintenant: pd.Timestamp, jours: int) -> str:
+    """« ok » si Coinbase remonte jusqu'à `debut` pour cet actif, sinon le premier jour qu'il donne. Bougies à la journée : au plus
+    300 par requête, donc une ou deux fenêtres de 299 jours."""
+    t = debut
+    try:
+        while t < maintenant:
+            fin = min(t + pd.Timedelta(days=299), maintenant)
+            rep = lire(f"{COINBASE}/products/{PRODUITS[symbole]}/candles",
+                       {"granularity": 86400, "start": reel._iso(t), "end": reel._iso(fin)})
+            if isinstance(rep, list) and rep:
+                premier = pd.Timestamp(min(int(x[0]) for x in rep), unit="s", tz="UTC")
+                if premier - debut <= reel.TOLERANCE_DEBUT:
+                    return "ok"
+                return f"COURT : depuis le {premier:%Y-%m-%d} ({(maintenant - premier).days} j sur {jours})"
+            t = fin
+    except ErreurSource as e:
+        return f"erreur ({str(e)[-30:]})"
+    except (TypeError, ValueError, IndexError):
+        return "réponse inattendue"
+    return "absent"
+
+
 def verifier_sources(lire=lire_http, *, maintenant=None, jours: int = JOURS_DE_BOUGIES, ecrire=print, pause: float = 0.12,
                      dormir=time.sleep) -> int:
     """Dit quelles sources répondent d'ici et quelles bourses cotent les actifs suivis. Renvoie 0 si Coinbase suffit, 1 sinon."""
@@ -122,12 +147,7 @@ def verifier_sources(lire=lire_http, *, maintenant=None, jours: int = JOURS_DE_B
         if cotes["Coinbase"] is None or s not in cotes["Coinbase"]:
             profondeur[s] = "—"
             continue
-        try:
-            rep = lire(f"{COINBASE}/products/{PRODUITS[s]}/candles",
-                       {"granularity": 3600, "start": reel._iso(debut), "end": reel._iso(debut + 5 * reel.UNE_HEURE)})
-            profondeur[s] = "ok" if isinstance(rep, list) and rep else "absent"
-        except ErreurSource as e:
-            profondeur[s] = f"erreur ({str(e)[-30:]})"
+        profondeur[s] = _profondeur(s, lire, debut, maintenant, jours)
         dormir(pause)
 
     try:

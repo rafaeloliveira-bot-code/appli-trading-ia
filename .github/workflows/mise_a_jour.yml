@@ -31,18 +31,28 @@ jobs:
       - name: Calculer
         id: calcul
         run: |
-          .venv/bin/python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json
+          set -o pipefail
+          mkdir -p donnees
+          { date -u +"Passage du %F à %H:%M UTC"; echo; } > donnees/dernier_calcul.txt
+          .venv/bin/python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json 2>&1 | tee -a donnees/dernier_calcul.txt
           if [ -f instantane.json ]; then echo "pret=oui" >> "$GITHUB_OUTPUT"; else echo "pret=non" >> "$GITHUB_OUTPUT"; fi
+      # Toujours exécuté : le compte rendu du passage (donnees/dernier_calcul.txt) est gardé même en cas d'échec, pour qu'on
+      # puisse le relire dans le dépôt. Le journal, lui, n'est enregistré que si le calcul s'est bien terminé.
       - name: Enregistrer le journal
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add donnees/journal.db
+          git add donnees/dernier_calcul.txt
+          if [ "${{ steps.calcul.outcome }}" = "success" ] && [ -f donnees/journal.db ]; then git add donnees/journal.db; fi
           if git diff --cached --quiet; then
             echo "Rien de nouveau dans le journal."
           else
-            git commit -m "Journal : calcul du $(date -u +%F)"
-            git push
+            git commit -m "Journal : passage du $(date -u +%F)"
+            # un journal qu'on n'enregistre pas (échec du calcul) ne doit pas rester en travers du rebase
+            git restore --worktree -- donnees/journal.db 2>/dev/null || true
+            git pull --rebase origin main
+            git push origin HEAD:main
           fi
       - name: Préparer la page
         if: steps.calcul.outputs.pret == 'oui'

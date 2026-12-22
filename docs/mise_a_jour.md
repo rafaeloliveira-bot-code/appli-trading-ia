@@ -24,16 +24,17 @@ Ce guide dit pourquoi la page publiée ne bouge pas aujourd'hui, ce qui est prê
 
 1. Créer un compte GitHub gratuit.
 2. Le relier à Claude : `claude.ai/customize/connectors/integration-github`.
-3. Créer un dépôt **public** vide (« New repository », sans README) et donner son nom.
+3. Créer un dépôt vide (« New repository », sans README) et donner son nom.
 
-Je l'ajoute à la session et j'y envoie le code. Je n'ai pas pu confirmer que l'envoi marche depuis mon espace de travail, dont le réseau est coupé. Puis :
+Je l'ajoute à la session et j'y envoie le code (fait le 22 décembre 2026 : l'envoi marche depuis mon espace de travail). Puis :
 
-4. Dans le dépôt : Settings, Pages, Source : **GitHub Actions**.
-5. Onglet Actions, « Vérifier les sources de données », Run workflow. Le résultat est un tableau sur la page de l'exécution. Si Coinbase ne suffit pas pour les 20 actifs, copiez-moi ce tableau : il faudra une autre bourse pour les actifs manquants (l'actif ne sera jamais retiré en silence).
-6. Onglet Actions, « Mise à jour quotidienne », Run workflow, **après 09:30 heure de Paris** (avant, il n'y a pas encore de calcul du jour et rien n'est publié). L'adresse de la page est dans le résultat du job « deploiement ».
-7. Ensuite, tout se fait seul, une fois par jour.
+4. **Rendre le dépôt public** : Settings, tout en bas, « Danger Zone », « Change repository visibility ». GitHub Pages gratuit n'accepte que les dépôts publics ; les plans payants l'acceptent en privé. Le code, ce guide, le journal et la page deviennent lisibles par quiconque connaît l'adresse. Il n'y a aucun mot de passe ni clé dedans.
+5. Dans le dépôt : Settings, Pages, Source : **GitHub Actions**.
+6. Onglet Actions, « Vérifier les sources de données », Run workflow. Le résultat est un tableau sur la page de l'exécution **et** dans le fichier `donnees/verification_sources.txt` du dépôt, que je lis moi-même. Si Coinbase ne suffit pas pour les 20 actifs, il faudra une autre bourse pour les actifs manquants (l'actif ne sera jamais retiré en silence).
+7. Onglet Actions, « Mise à jour quotidienne », Run workflow, **après 09:30 heure de Paris** (avant, il n'y a pas encore de calcul du jour et rien n'est publié). L'adresse de la page est dans le résultat du job « deploiement ». Le compte rendu du passage est aussi dans `donnees/dernier_calcul.txt`, y compris en cas d'échec.
+8. Ensuite, tout se fait seul, une fois par jour (deux déclenchements, 07:20 et 08:20 UTC, dont un seul calcule).
 
-Si une exécution échoue, GitHub vous écrit. Ouvrez-la et copiez ici les lignes en rouge : je ne peux pas les lire d'ici.
+Si une exécution échoue, GitHub vous écrit. Je peux relire `donnees/dernier_calcul.txt` ou `donnees/verification_sources.txt` dans le dépôt ; si le fichier manque, copiez ici les lignes en rouge de l'exécution.
 
 ## Ce que la page montre avec des données réelles
 

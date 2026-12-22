@@ -312,7 +312,7 @@ def test_les_fichiers_github_sont_coherents():
     maj, ver = yaml.safe_load(maj_texte), yaml.safe_load(ver_texte)
     assert "workflow_dispatch" in _declencheurs(maj) and "workflow_dispatch" in _declencheurs(ver)  # le bouton « Run workflow »
     assert [c["cron"] for c in _declencheurs(maj)["schedule"]] == ["20 7 * * *", "20 8 * * *"]
-    assert maj["permissions"] == {"contents": "write"} and ver["permissions"] == {"contents": "read"}
+    assert maj["permissions"] == {"contents": "write"} and ver["permissions"] == {"contents": "write"}  # les deux gardent leur compte rendu dans le dépôt
     deploiement = maj["jobs"]["deploiement"]
     assert deploiement["needs"] == "calcul" and deploiement["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
     assert deploiement["environment"]["name"] == "github-pages" and maj["concurrency"]["cancel-in-progress"] is False
@@ -321,6 +321,12 @@ def test_les_fichiers_github_sont_coherents():
         assert "python -m appli.mise_a_jour" in texte
     assert "--db donnees/journal.db" in maj_texte and "git add donnees/journal.db" in maj_texte
     assert "--verifier" in ver_texte and "workflow_dispatch" in ver_texte
+    # le compte rendu de chaque passage est écrit dans le dépôt, même en cas d'échec ; le journal seulement si le calcul a réussi
+    assert "tee -a donnees/verification_sources.txt" in ver_texte and "git add donnees/verification_sources.txt" in ver_texte
+    assert "tee -a donnees/dernier_calcul.txt" in maj_texte and "git add donnees/dernier_calcul.txt" in maj_texte
+    enregistrer = next(e for e in maj["jobs"]["calcul"]["steps"] if e.get("name") == "Enregistrer le journal")
+    assert enregistrer["if"] == "always()" and "steps.calcul.outcome" in enregistrer["run"]
+    assert next(e for e in ver["jobs"]["verifier"]["steps"] if e.get("name") == "Garder le résultat dans le dépôt")["if"] == "always()"
 
 
 def test_un_des_deux_declenchements_tombe_apres_09h_a_paris_toute_l_annee():

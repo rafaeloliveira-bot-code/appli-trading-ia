@@ -1,12 +1,13 @@
 name: Vérifier les sources de données
 
 # À lancer à la main (Actions, puis « Run workflow »). Ne calcule rien : dit si les sources répondent depuis les serveurs
-# de GitHub et quelles bourses cotent les 20 actifs. Le résultat s'affiche sur la page de l'exécution.
+# de GitHub et quelles bourses cotent les 20 actifs. Le résultat s'affiche sur la page de l'exécution et il est aussi
+# enregistré dans le dépôt (donnees/verification_sources.txt), où on peut le relire sans passer par l'interface.
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verifier:
@@ -19,4 +20,21 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install --quiet numpy pandas scipy
       - name: Vérifier les sources
-        run: .venv/bin/python -m appli.mise_a_jour --verifier
+        run: |
+          set -o pipefail
+          mkdir -p donnees
+          { date -u +"Contrôle du %F à %H:%M UTC"; echo; } > donnees/verification_sources.txt
+          .venv/bin/python -m appli.mise_a_jour --verifier 2>&1 | tee -a donnees/verification_sources.txt
+      - name: Garder le résultat dans le dépôt
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add donnees/verification_sources.txt
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau."
+          else
+            git commit -m "Contrôle des sources du $(date -u +%F)"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

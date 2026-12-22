@@ -1,0 +1,37 @@
+Contrôle du 2026-12-22 à 12:24 UTC
+
+### Sources de données, essai du 2026-12-22 12:24 UTC
+
+| Actif | Coinbase | Kraken | Bitstamp | OKX | KuCoin | Binance | Historique Coinbase |
+|---|---|---|---|---|---|---|---|
+| BTC | oui | oui | oui | oui | oui | inaccessible | ok |
+| ETH | oui | oui | oui | oui | oui | inaccessible | ok |
+| BNB | oui | oui | oui | oui | oui | inaccessible | absent |
+| SOL | oui | oui | oui | oui | oui | inaccessible | ok |
+| XRP | oui | oui | oui | oui | oui | inaccessible | ok |
+| ADA | oui | oui | oui | oui | oui | inaccessible | ok |
+| DOGE | oui | non | oui | oui | oui | inaccessible | ok |
+| TRX | non | oui | oui | oui | oui | inaccessible | — |
+| AVAX | oui | oui | oui | oui | oui | inaccessible | ok |
+| LINK | oui | oui | oui | oui | oui | inaccessible | ok |
+| DOT | oui | oui | oui | oui | oui | inaccessible | ok |
+| LTC | oui | oui | oui | oui | oui | inaccessible | ok |
+| BCH | oui | oui | oui | oui | oui | inaccessible | ok |
+| XLM | oui | oui | oui | oui | oui | inaccessible | ok |
+| ATOM | oui | oui | oui | oui | oui | inaccessible | ok |
+| UNI | oui | oui | oui | oui | oui | inaccessible | ok |
+| NEAR | oui | oui | oui | oui | oui | inaccessible | ok |
+| ETC | oui | oui | oui | oui | oui | inaccessible | ok |
+| APT | oui | oui | oui | oui | oui | inaccessible | ok |
+| FIL | oui | oui | non | oui | oui | inaccessible | ok |
+
+Bourses :
+- Coinbase : répond, 398 actifs cotés en dollars ou en USDT
+- Kraken : répond, 670 actifs cotés en dollars ou en USDT
+- Bitstamp : répond, 114 actifs cotés en dollars ou en USDT
+- OKX : répond, 505 actifs cotés en dollars ou en USDT
+- KuCoin : répond, 816 actifs cotés en dollars ou en USDT
+- Binance : inaccessible depuis cette machine (https://api.binance.com/api/v3/exchangeInfo : HTTP 451)
+- Fear & Greed (alternative.me) : répond (dernière valeur : 12 le 2026-12-22)
+
+À régler avant le premier calcul : BNB, TRX.

@@ -1,6 +1,6 @@
-Mise en ligne du 2026-12-23 à 02:23 UTC
+Mise en ligne du 2026-12-23 à 08:26 UTC
 
-calcul : success
-page prête à publier : non
+calcul : failure
+page prête à publier : oui
 déploiement : skipped
 adresse : 

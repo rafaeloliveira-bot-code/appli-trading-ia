@@ -1,17 +1,17 @@
-Contrôle du 2026-12-22 à 12:29 UTC
+Contrôle du 2026-12-23 à 02:11 UTC
 
-### Sources de données, essai du 2026-12-22 12:29 UTC
+### Sources de données, essai du 2026-12-23 02:11 UTC
 
-| Actif | Coinbase | Kraken | Bitstamp | OKX | KuCoin | Binance | Historique Coinbase |
+| Actif | Coinbase | Kraken | Bitstamp | OKX | KuCoin | Binance | Historique |
 |---|---|---|---|---|---|---|---|
 | BTC | oui | oui | oui | oui | oui | inaccessible | ok |
 | ETH | oui | oui | oui | oui | oui | inaccessible | ok |
-| BNB | oui | oui | oui | oui | oui | inaccessible | COURT : depuis le 2025-10-22 (426 j sur 430) |
+| BNB | oui | oui | oui | oui | oui | inaccessible | ok |
 | SOL | oui | oui | oui | oui | oui | inaccessible | ok |
 | XRP | oui | oui | oui | oui | oui | inaccessible | ok |
 | ADA | oui | oui | oui | oui | oui | inaccessible | ok |
 | DOGE | oui | non | oui | oui | oui | inaccessible | ok |
-| TRX | non | oui | oui | oui | oui | inaccessible | — |
+| TRX | non | oui | oui | oui | oui | inaccessible | ok |
 | AVAX | oui | oui | oui | oui | oui | inaccessible | ok |
 | LINK | oui | oui | oui | oui | oui | inaccessible | ok |
 | DOT | oui | oui | oui | oui | oui | inaccessible | ok |
@@ -25,6 +25,8 @@ Contrôle du 2026-12-22 à 12:29 UTC
 | APT | oui | oui | oui | oui | oui | inaccessible | ok |
 | FIL | oui | oui | non | oui | oui | inaccessible | ok |
 
+Prix : Coinbase Exchange, sauf TRX : KuCoin en USDT.
+
 Bourses :
 - Coinbase : répond, 398 actifs cotés en dollars ou en USDT
 - Kraken : répond, 670 actifs cotés en dollars ou en USDT
@@ -32,6 +34,6 @@ Bourses :
 - OKX : répond, 505 actifs cotés en dollars ou en USDT
 - KuCoin : répond, 816 actifs cotés en dollars ou en USDT
 - Binance : inaccessible depuis cette machine (https://api.binance.com/api/v3/exchangeInfo : HTTP 451)
-- Fear & Greed (alternative.me) : répond (dernière valeur : 12 le 2026-12-22)
+- Fear & Greed (alternative.me) : répond (dernière valeur : 10 le 2026-12-23)
 
-À régler avant le premier calcul : BNB, TRX.
+Les sources suffisent pour les 20 actifs.

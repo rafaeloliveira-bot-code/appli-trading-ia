@@ -1,0 +1,13 @@
+Essai du 2026-12-23 à 02:11 UTC
+
+### Essai à blanc du 2026-12-23 02:11 UTC (rien n'est enregistré ni publié)
+
+1 calcul(s) rejoué(s) à partir du 2026-12-22 · 0 proposition(s) · 42 heure(s) sans bougie · Fear & Greed : lu
+Heures sans bougie, par actif : ETC 4 · AVAX 3 · APT 3 · BTC 2 · ETH 2 · BNB 2 · SOL 2 · XRP 2 · ADA 2 · DOGE 2 · LINK 2 · DOT 2 · LTC 2 · BCH 2 · XLM 2 · ATOM 2 · UNI 2 · NEAR 2 · FIL 2
+
+**2026-12-22** · Calcul du 22 déc. à 09:00 · régime : indisponible · BTC 44 996 $ · Fear & Greed 14 · 0 déclencheur(s)
+Aucun trade. [{"etat": "Neutre", "label": "Tendance : aucune des 20 cryptos ne sort de son canal"}, {"etat": "Pour", "label": "Sentiment : peur extrême"}]
+
+Signaux de BTC au dernier calcul : trend Contre · momentum Contre · vol Risque · rank Contre · sth Indisponible · mvrv Indisponible · losses Indisponible · fund Indisponible · basis Indisponible · fear Pour
+
+Les 5 signaux sans source gratuite sont « Indisponibles » et n'entrent pas dans le calcul.

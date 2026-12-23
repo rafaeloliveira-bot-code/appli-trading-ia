@@ -27,6 +27,7 @@ python -m appli.serveur --db journal.db               # interface + API sur http
 python outils/essai_navigateur.py                     # parcours complet dans Chromium (65 vérifications)
 python outils/preparer_hebergement.py                 # écrit dist/site/ et dist/site_a_mettre_en_ligne.zip : le site à glisser sur un hébergeur (docs/hebergement.md)
 python -m appli.mise_a_jour --verifier               # les sources de données réelles répondent-elles d'ici ? (docs/mise_a_jour.md)
+python -m appli.mise_a_jour --essai                  # rejoue hier à blanc sur les prix réels, sans rien enregistrer
 python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json   # un passage sur données réelles (journal « direct », règle v1.0-prix)
 ```
 
@@ -39,7 +40,7 @@ python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json   # u
 | `appli/config.py` | la règle v1 : seuils, heures, verrous juridiques (les seuils choisis sans source sont marqués « hypothèse ») |
 | `appli/moteur/` | risque, levier, indicateurs, signaux, propositions, cycle de vie des trades, bilans |
 | `appli/donnees/` | barres horaires, marché fictif reproductible, fournisseurs de mesures |
-| `appli/donnees/reel.py`, `appli/mise_a_jour.py` | données réelles (Coinbase Exchange, Fear & Greed) et calcul quotidien — `docs/mise_a_jour.md` |
+| `appli/donnees/reel.py`, `appli/mise_a_jour.py` | données réelles (Coinbase Exchange, KuCoin pour TRX, Fear & Greed) et calcul quotidien — `docs/mise_a_jour.md` |
 | `.github/workflows/` | le calcul quotidien et le contrôle des sources, sur GitHub |
 | `appli/journal.py` | registre en ajout seul + tables annexes (suivis, réglages, abonnements) |
 | `appli/notifications.py`, `assistant.py`, `apprendre.py` | alertes, réponses composées avec garde-fou, simulateur |

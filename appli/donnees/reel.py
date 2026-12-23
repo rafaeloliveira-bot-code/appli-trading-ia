@@ -1,6 +1,6 @@
-"""Données réelles : bougies à l'heure de Coinbase Exchange et indice Fear & Greed d'alternative.me.
+"""Données réelles : bougies à l'heure de Coinbase Exchange (et de KuCoin pour TRX) et indice Fear & Greed d'alternative.me.
 
-Deux API publiques, sans clé ni compte. Le réseau passe par une fonction `lire(url, params)` que les tests remplacent par de
+Trois API publiques, sans clé ni compte. Le réseau passe par une fonction `lire(url, params)` que les tests remplacent par de
 fausses réponses ; en production, c'est `lire_http`.
 
 Règles de ce module :
@@ -27,13 +27,32 @@ from .marche import UNE_HEURE, Marche
 
 COINBASE = "https://api.exchange.coinbase.com"
 FEAR_GREED = "https://api.alternative.me/fng/"
+KUCOIN = "https://api.kucoin.com/api/v1/market/candles"
 SOURCE_PRIX = "Coinbase Exchange"
 SOURCE_FEAR_GREED = "alternative.me"
 PRODUITS = {s: f"{s}-USD" for s in SYMBOLES}
+# Les actifs que Coinbase ne cote pas : (bourse, produit). TRX : absent de la liste de Coinbase au contrôle du 22 décembre 2026,
+# alors que Kraken, Bitstamp, OKX et KuCoin le cotent. KuCoin est choisi parce qu'il sert des bougies à l'heure sur des mois
+# (Kraken n'en garde que 720) ; son prix est en USDT, pas en dollars.
+PARTICULIERES = {"TRX": ("KuCoin", "TRX-USDT")}
 LOT = 300  # bougies par requête : la limite de Coinbase
+LOT_KUCOIN = 1500  # celle de KuCoin
 RECOUVREMENT = 10  # heures redemandées d'une requête à l'autre : aucun trou entre deux lots, que `end` soit inclus ou non
 TOLERANCE_DEBUT = pd.Timedelta(hours=72)  # un actif peut commencer au plus 3 jours après le début demandé
 TOLERANCE_FIN = pd.Timedelta(hours=12)  # sa dernière bougie ne peut pas dater de plus de 12 heures
+TROU_MAX_HEURES = 72  # au plus 3 jours de suite sans aucune bougie : au-delà, ce ne sont plus des « heures sans échange »
+PART_MANQUANTE_MAX = 0.05  # et au plus 5 % d'heures sans bougie sur toute la période
+
+
+def libelle_source(particulieres=None) -> str:
+    """Ce qu'on écrit dans l'interface : d'où viennent les prix."""
+    particulieres = PARTICULIERES if particulieres is None else particulieres
+    if not particulieres:
+        return SOURCE_PRIX
+    return f"{SOURCE_PRIX}, sauf " + " et ".join(f"{a} : {bourse} en USDT" for a, (bourse, _) in particulieres.items())
+
+
+SOURCE_MARCHE = libelle_source()
 
 
 class ErreurSource(RuntimeError):
@@ -98,6 +117,15 @@ def bougies_coinbase(produit: str, debut, fin, lire=lire_http, *, pause: float =
         t = bout + UNE_HEURE - RECOUVREMENT * UNE_HEURE
         dormir(pause)
 
+    return _assembler(produit, lignes, debut, fin)
+
+
+def _assembler(produit: str, lignes: dict, debut: pd.Timestamp, fin: pd.Timestamp) -> pd.DataFrame:
+    """Des lignes {heure en secondes: (o, h, l, c, v)} d'une bourse aux bougies à l'heure de `debut` à `fin`, sans trou.
+
+    Les mêmes règles pour toutes les bourses : un début ou une fin trop éloignés arrêtent tout ; une heure sans échange devient une
+    bougie plate au dernier prix, et on les compte."""
+    dernier = fin - UNE_HEURE
     df = pd.DataFrame.from_dict(lignes, orient="index", columns=["o", "h", "l", "c", "v"]).sort_index() if lignes else None
     if df is None:
         raise HistoriqueInsuffisant(f"{produit} : aucune bougie entre {_iso(debut)} et {_iso(fin)}")
@@ -116,7 +144,21 @@ def bougies_coinbase(produit: str, debut, fin, lire=lire_http, *, pause: float =
 
     plein = pd.date_range(debut, dernier, freq="h")
     df = df.reindex(plein)
-    manquantes = int(df["c"].isna().sum())
+    absente = df["c"].isna().to_numpy()
+    manquantes = int(absente.sum())
+    # Des semaines sans bougie remplies de prix plats feraient croire à un marché immobile : on s'arrête et on le dit. C'est ce que
+    # donnait BNB chez Coinbase : une bougie isolée le 1er octobre 2025, puis rien avant ses vraies premières bougies du 22 octobre.
+    plus_longue, courante, fin_trou = 0, 0, -1
+    for i, a in enumerate(absente):
+        courante = courante + 1 if a else 0
+        if courante > plus_longue:
+            plus_longue, fin_trou = courante, i
+    if plus_longue > TROU_MAX_HEURES:
+        depuis = plein[fin_trou - plus_longue + 1]
+        raise HistoriqueInsuffisant(f"{produit} : {plus_longue} heures de suite sans bougie (dès le {depuis:%Y-%m-%d %H:%M} UTC) : "
+                                    "la source n'a pas de prix pour cette période")
+    if manquantes > PART_MANQUANTE_MAX * len(plein):
+        raise HistoriqueInsuffisant(f"{produit} : {manquantes} heures sans bougie sur {len(plein)}, soit plus de {PART_MANQUANTE_MAX * 100:.0f} %")
     c = df["c"].ffill().bfill()
     for k in ("o", "h", "l"):
         df[k] = df[k].fillna(c)
@@ -126,7 +168,56 @@ def bougies_coinbase(produit: str, debut, fin, lire=lire_http, *, pause: float =
     return df
 
 
-def marche_reel(debut, fin, lire=lire_http, *, symboles=SYMBOLES, produits=PRODUITS, pause: float = 0.12, dormir=time.sleep) -> Marche:
+def _donnees_kucoin(rep, produit: str) -> list:
+    """Les bougies d'une réponse de KuCoin : {"code": "200000", "data": [[heure, ouverture, clôture, haut, bas, volume, chiffre], ...]}.
+    Tout autre code est une erreur ; « paire inconnue » devient `ProduitIntrouvable`."""
+    if not isinstance(rep, dict):
+        raise ErreurSource(f"{produit} : réponse inattendue de KuCoin ({type(rep).__name__})")
+    if rep.get("code") != "200000" or not isinstance(rep.get("data"), list):
+        message = f"{produit} : KuCoin répond {rep.get('code')} ({rep.get('msg', 'sans message')})"
+        if any(mot in str(rep.get("msg", "")).lower() for mot in ("pair", "symbol")):
+            raise ProduitIntrouvable(message)
+        raise ErreurSource(message)
+    return rep["data"]
+
+
+def bougies_kucoin(produit: str, debut, fin, lire=lire_http, *, pause: float = 0.12, dormir=time.sleep) -> pd.DataFrame:
+    """Les mêmes bougies à l'heure que `bougies_coinbase`, prises chez KuCoin (pour les actifs que Coinbase ne cote pas). Prix en USDT.
+
+    L'ordre des colonnes de KuCoin (ouverture, CLÔTURE, haut, bas) n'est pas étiqueté dans sa documentation : on le contrôle sur
+    chaque bougie, et si plus de 2 % sont incohérentes on s'arrête au lieu de garder des prix mélangés."""
+    debut, fin = pd.Timestamp(debut), pd.Timestamp(fin)
+    dernier = fin - UNE_HEURE
+    lignes: dict[int, tuple] = {}
+    incoherentes = 0
+    t = debut
+    while True:
+        bout = min(t + (LOT_KUCOIN - 100) * UNE_HEURE, dernier)  # 1400 heures au plus par requête, que `endAt` soit inclus ou non
+        rep = lire(KUCOIN, {"symbol": produit, "type": "1hour", "startAt": int(t.timestamp()), "endAt": int((bout + UNE_HEURE).timestamp())})
+        for ligne in _donnees_kucoin(rep, produit):
+            try:
+                instant = int(ligne[0])
+                o, c, h, l, v = (float(ligne[i]) for i in (1, 2, 3, 4, 5))
+            except (TypeError, ValueError, IndexError) as e:
+                raise ErreurSource(f"{produit} : bougie illisible {ligne!r}") from e
+            if instant > 4_000_000_000:
+                raise ErreurSource(f"{produit} : horodatage {instant} : des millisecondes au lieu des secondes ?")
+            if l > min(o, c) or h < max(o, c):
+                incoherentes += 1
+                h, l = max(h, o, c), min(l, o, c)  # un écart isolé se corrige ; beaucoup d'écarts, plus bas, arrêtent tout
+            lignes[instant] = (o, h, l, c, v)
+        if bout >= dernier:
+            break
+        t = bout + UNE_HEURE - RECOUVREMENT * UNE_HEURE
+        dormir(pause)
+    if incoherentes > 0.02 * max(len(lignes), 1):
+        raise ErreurSource(f"{produit} : {incoherentes} bougies incohérentes sur {len(lignes)} (haut sous la clôture, bas au-dessus) : "
+                           "les colonnes de KuCoin seraient dans un autre ordre")
+    return _assembler(produit, lignes, debut, fin)
+
+
+def marche_reel(debut, fin, lire=lire_http, *, symboles=SYMBOLES, produits=PRODUITS, particulieres=PARTICULIERES,
+                pause: float = 0.12, dormir=time.sleep) -> Marche:
     """Le marché des actifs suivis, à l'heure. Le volume est converti en dollars (volume de l'actif × clôture).
 
     Un actif introuvable ou trop récent n'arrête pas la boucle : on les liste tous d'un coup, pour qu'un seul essai dise tout ce
@@ -134,7 +225,11 @@ def marche_reel(debut, fin, lire=lire_http, *, symboles=SYMBOLES, produits=PRODU
     series, defauts = {}, []
     for s in symboles:
         try:
-            series[s] = bougies_coinbase(produits[s], debut, fin, lire, pause=pause, dormir=dormir)
+            if s in particulieres:
+                assert particulieres[s][0] == "KuCoin", particulieres[s]
+                series[s] = bougies_kucoin(particulieres[s][1], debut, fin, lire, pause=pause, dormir=dormir)
+            else:
+                series[s] = bougies_coinbase(produits[s], debut, fin, lire, pause=pause, dormir=dormir)
         except (ProduitIntrouvable, HistoriqueInsuffisant) as e:
             defauts.append(e)
     if defauts:
@@ -145,7 +240,8 @@ def marche_reel(debut, fin, lire=lire_http, *, symboles=SYMBOLES, produits=PRODU
         return np.column_stack([series[s][col].to_numpy() for s in symboles])
 
     c = pile("c")
-    marche = Marche(list(symboles), series[symboles[0]].index, pile("o"), pile("h"), pile("l"), c, pile("v") * c, source=SOURCE_PRIX)
+    source = libelle_source({s: particulieres[s] for s in symboles if s in particulieres})
+    marche = Marche(list(symboles), series[symboles[0]].index, pile("o"), pile("h"), pile("l"), c, pile("v") * c, source=source)
     marche.manquantes = {s: series[s].attrs["manquantes"] for s in symboles}
     return marche
 

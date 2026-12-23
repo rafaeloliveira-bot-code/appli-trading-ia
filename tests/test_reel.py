@@ -28,7 +28,7 @@ from appli import mise_a_jour  # noqa: E402
 from appli.config import SYMBOLES  # noqa: E402
 from appli.donnees import reel  # noqa: E402
 from appli.donnees.marche import UNE_HEURE  # noqa: E402
-from appli.donnees.reel import (COINBASE, FEAR_GREED, ErreurSource, FournisseurReel, HistoriqueInsuffisant, ProduitIntrouvable,  # noqa: E402
+from appli.donnees.reel import (COINBASE, FEAR_GREED, KUCOIN, ErreurSource, FournisseurReel, HistoriqueInsuffisant, ProduitIntrouvable,  # noqa: E402
                                 bougies_coinbase, fear_greed, marche_reel)
 from appli.journal import Journal  # noqa: E402
 from appli.mise_a_jour import JournalAltere, executer, verifier_sources  # noqa: E402
@@ -98,7 +98,7 @@ def test_les_sources_defaillantes_arretent_le_calcul(marche):
 
 def test_le_marche_reel_a_les_20_actifs_et_des_jours_complets(marche):
     m = marche_reel(DEBUT, FIN, FauxCoinbase(marche, maintenant=MAINTENANT), dormir=rapide)
-    assert m.symboles == list(SYMBOLES) and len(m.symboles) == 20 and m.source == reel.SOURCE_PRIX and m.fin == FIN
+    assert m.symboles == list(SYMBOLES) and len(m.symboles) == 20 and m.source == reel.SOURCE_MARCHE and m.fin == FIN
     dernier = pd.Timestamp("2026-06-14", tz="UTC")  # le 15 juin n'a que 10 bougies : il n'est pas encore un jour
     assert m.j_c.index[-1] == dernier and m.j_c.index[0] == DEBUT
     assert np.allclose(m.j_c.loc[dernier], marche.j_c.loc[dernier])
@@ -187,7 +187,7 @@ def test_un_passage_complet_puis_un_rattrapage(marche, tmp_path):
     assert r1["dernier_calcul"] == "2026-06-15T07:00:00Z"  # 09:00 à Paris
     doc = json.loads(Path(js).read_text(encoding="utf-8"))
     meta = doc["meta"]
-    assert (meta["mode"], meta["donnees"], meta["version_regle"], meta["source_marche"]) == ("direct", "reelles", "v1.0-prix", "Coinbase Exchange")
+    assert (meta["mode"], meta["donnees"], meta["version_regle"], meta["source_marche"]) == ("direct", "reelles", "v1.0-prix", reel.SOURCE_MARCHE)
     assert meta["jour_courant"] == "2026-06-15" and "Prix réels" in meta["textes"]["donnees_note"] and "alternative.me" in meta["textes"]["donnees_note"]
     etats = {x["id"]: x["etat"] for x in doc["signaux_actifs"]["BTC"]["lectures"]}
     assert [i for i, e in etats.items() if e == "Indisponible"] == ["sth", "mvrv", "losses", "fund", "basis"]
@@ -228,7 +228,7 @@ def test_sans_fear_greed_le_calcul_continue_et_le_signal_manque(marche, tmp_path
 def test_sans_les_prix_rien_n_est_calcule_ni_publie(marche, tmp_path):
     db, js = tmp_path / "journal.db", tmp_path / "instantane.json"
     with pytest.raises(ProduitIntrouvable):
-        executer(str(db), str(js), maintenant=MAINTENANT, lire=FauxCoinbase(marche, maintenant=MAINTENANT, absents=["TRX"]), dormir=rapide)
+        executer(str(db), str(js), maintenant=MAINTENANT, lire=FauxCoinbase(marche, maintenant=MAINTENANT, absents=["APT"]), dormir=rapide)
     assert not js.exists() and not db.exists()
 
 
@@ -255,6 +255,11 @@ def _lire_sources(*, manque_sur_coinbase=(), fear_greed_ok=True, courts=None):
     def lire(url, params=None):
         if url == f"{COINBASE}/products":
             return [{"base_currency": s, "quote_currency": "USD", "status": "online"} for s in SYMBOLES if s not in manque_sur_coinbase]
+        if url == KUCOIN:
+            debut, fin = pd.Timestamp(int(params["startAt"]), unit="s", tz="UTC"), pd.Timestamp(int(params["endAt"]), unit="s", tz="UTC")
+            premier = pd.Timestamp(courts[params["symbol"].split("-")[0]], tz="UTC") if params["symbol"].split("-")[0] in courts else debut
+            return {"code": "200000", "data": [[str(int(premier.timestamp())), "1.5", "1.8", "2.0", "1.0", "3.0", "5.4"]]
+                    if debut <= premier < fin else []}
         if "/candles" in url:
             debut, fin = pd.Timestamp(params["start"]), pd.Timestamp(params["end"])
             symbole = url.split("/products/")[1].split("-")[0]
@@ -271,7 +276,7 @@ def _lire_sources(*, manque_sur_coinbase=(), fear_greed_ok=True, courts=None):
         if "okx" in url:
             return {"data": [{"baseCcy": s, "quoteCcy": "USDT", "state": "live"} for s in SYMBOLES]}
         if "kucoin" in url:
-            return {"data": [{"baseCurrency": "BNB", "quoteCurrency": "USDT", "enableTrading": True}]}
+            return {"data": [{"baseCurrency": s, "quoteCurrency": "USDT", "enableTrading": True} for s in ("BNB", "TRX")]}
         if "binance" in url:
             raise ErreurSource(f"{url} : HTTP 451")
         raise AssertionError(url)
@@ -283,12 +288,14 @@ def test_le_controle_des_sources_dit_ce_qui_manque(tmp_path, monkeypatch):
     resume = tmp_path / "resume.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(resume))
     sortie = []
-    code = verifier_sources(_lire_sources(manque_sur_coinbase=("BNB", "TRX")), maintenant=MAINTENANT, ecrire=sortie.append, dormir=rapide)
+    code = verifier_sources(_lire_sources(manque_sur_coinbase=("BNB", "APT")), maintenant=MAINTENANT, ecrire=sortie.append, dormir=rapide)
     texte = sortie[0]
-    assert code == 1 and "| TRX | non | oui | non | oui | non | inaccessible | — |" in texte
+    assert code == 1 and "| APT | non | non | non | oui | non | inaccessible | — |" in texte
+    assert "| TRX | oui | oui | non | oui | oui | inaccessible | ok |" in texte  # TRX : la source est KuCoin, et il y est
+    assert "Prix : Coinbase Exchange, sauf TRX : KuCoin en USDT." in texte
     assert "| BTC | oui | oui | oui | oui | non | inaccessible | ok |" in texte
     assert "Binance : inaccessible depuis cette machine" in texte and "HTTP 451" in texte
-    assert "À régler avant le premier calcul : BNB, TRX." in texte and "Fear & Greed (alternative.me) : répond (dernière valeur : 23" in texte
+    assert "À régler avant le premier calcul : BNB, APT." in texte and "Fear & Greed (alternative.me) : répond (dernière valeur : 23" in texte
     assert resume.read_text(encoding="utf-8").strip() == texte.strip()  # lisible sur la page du résultat de GitHub
 
 
@@ -296,7 +303,7 @@ def test_le_controle_est_vert_quand_coinbase_suffit(monkeypatch):
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     sortie = []
     assert verifier_sources(_lire_sources(), maintenant=MAINTENANT, ecrire=sortie.append, dormir=rapide) == 0
-    assert "Coinbase suffit pour les 20 actifs." in sortie[0]
+    assert "Les sources suffisent pour les 20 actifs." in sortie[0]
     sortie.clear()
     assert verifier_sources(_lire_sources(fear_greed_ok=False), maintenant=MAINTENANT, ecrire=sortie.append, dormir=rapide) == 1
     assert "À régler avant le premier calcul : Fear & Greed." in sortie[0] and "ne répond pas" in sortie[0]
@@ -305,27 +312,33 @@ def test_le_controle_est_vert_quand_coinbase_suffit(monkeypatch):
 def test_le_controle_dit_depuis_quand_coinbase_donne_un_actif_trop_recent(monkeypatch):
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     sortie = []
-    code = verifier_sources(_lire_sources(courts={"BNB": "2025-10-01", "TRX": "2026-05-20"}), maintenant=MAINTENANT, ecrire=sortie.append,
+    code = verifier_sources(_lire_sources(courts={"BNB": "2025-10-01", "APT": "2026-05-20"}), maintenant=MAINTENANT, ecrire=sortie.append,
                             dormir=rapide)
     texte = sortie[0]
-    assert code == 1 and "| BNB | oui | non | non | oui | oui | inaccessible | COURT : depuis le 2025-10-01 (257 j sur 430) |" in texte
-    assert "| TRX | oui | oui | non | oui | non | inaccessible | COURT : depuis le 2026-05-20 (26 j sur 430) |" in texte
-    assert "À régler avant le premier calcul : BNB, TRX." in texte
+    assert code == 1 and "| BNB | oui | non | non | oui | oui | inaccessible | COURT : depuis le 2025-10-01 (257 j sur 420) |" in texte
+    assert "| APT | oui | non | non | oui | non | inaccessible | COURT : depuis le 2026-05-20 (26 j sur 420) |" in texte
+    assert "À régler avant le premier calcul : BNB, APT." in texte
     assert "| BTC | oui | oui | oui | oui | non | inaccessible | ok |" in texte
+    assert "| TRX | oui | oui | non | oui | oui | inaccessible | ok |" in texte
+    # TRX vient de KuCoin : c'est son historique à lui qui compte
+    sortie.clear()
+    assert verifier_sources(_lire_sources(courts={"TRX": "2026-05-20"}), maintenant=MAINTENANT, ecrire=sortie.append, dormir=rapide) == 1
+    assert "| TRX | oui | oui | non | oui | oui | inaccessible | COURT : depuis le 2026-05-20 (26 j sur 420) |" in sortie[0]
+    assert "À régler avant le premier calcul : TRX." in sortie[0]
 
 
 def test_le_marche_reel_liste_d_un_coup_tous_les_actifs_en_defaut(marche):
     faux = FauxCoinbase(marche, debut_tardif={"BNB": pd.Timestamp("2025-10-01T00:00:00Z"), "SOL": pd.Timestamp("2026-01-01T00:00:00Z")},
-                        absents={"TRX"})
+                        absents={"APT"})
     with pytest.raises(HistoriqueInsuffisant) as e:
         marche_reel(DEBUT, FIN, faux, pause=0, dormir=rapide)
     texte = str(e.value)
-    assert texte.startswith("3 actifs en défaut : ") and all(p in texte for p in ("BNB-USD", "SOL-USD", "TRX-USD"))
+    assert texte.startswith("3 actifs en défaut : ") and all(p in texte for p in ("BNB-USD", "SOL-USD", "APT-USD"))
     assert "premier relevé le 2025-10-01 (257 jours d'historique)" in texte and "introuvable" in texte
     # un seul défaut : le message est celui de l'actif, et le type d'erreur ne change pas
     with pytest.raises(ProduitIntrouvable) as e2:
-        marche_reel(DEBUT, FIN, FauxCoinbase(marche, absents={"TRX"}), pause=0, dormir=rapide)
-    assert "TRX-USD" in str(e2.value) and "actifs en défaut" not in str(e2.value)
+        marche_reel(DEBUT, FIN, FauxCoinbase(marche, absents={"APT"}), pause=0, dormir=rapide)
+    assert "APT-USD" in str(e2.value) and "actifs en défaut" not in str(e2.value)
     # une panne de la source, elle, arrête tout de suite
     def panne(url, params=None):
         raise ErreurSource(f"{url} : HTTP 451 (région refusée)")
@@ -333,15 +346,117 @@ def test_le_marche_reel_liste_d_un_coup_tous_les_actifs_en_defaut(marche):
         marche_reel(DEBUT, FIN, panne, pause=0, dormir=rapide)
 
 
-def test_bnb_tient_dans_la_profondeur_par_defaut_de_430_jours(marche):
-    """Le cas réel du 22 décembre 2026 : BNB n'a que 447 jours chez Coinbase, et 460 jours de recul faisaient tout échouer."""
-    assert mise_a_jour.JOURS_DE_BOUGIES == 430 and mise_a_jour.JOURS_DE_BOUGIES > 400  # 400 : exigence des indicateurs
-    maintenant = pd.Timestamp("2026-12-22T08:00:00Z")
-    fin = maintenant.floor("h")
-    for jours, attendu in ((460, False), (430, True)):
+def test_trx_est_lu_chez_kucoin_et_jamais_demande_a_coinbase(marche):
+    faux = FauxCoinbase(marche, absents=["TRX"])  # Coinbase ne cote pas TRX
+    m = marche_reel(DEBUT, FIN, faux, pause=0, dormir=rapide)
+    assert "TRX" in m.symboles and m.source == "Coinbase Exchange, sauf TRX : KuCoin en USDT"
+    assert not any("TRX-USD" in u for u, _ in faux.appels) and any(u == KUCOIN for u, _ in faux.appels)
+    k, a = marche.col("TRX"), marche.idx.searchsorted(DEBUT)
+    assert np.allclose(m.c[:, m.symboles.index("TRX")], marche.c[a:a + len(m.idx), k])
+
+
+def test_les_bougies_de_kucoin_sont_les_memes_que_celles_de_coinbase(marche):
+    faux = FauxCoinbase(marche)
+    df = reel.bougies_kucoin("TRX-USDT", DEBUT, FIN, faux, dormir=rapide)
+    n = int((FIN - DEBUT) / UNE_HEURE)
+    a, k = marche.idx.searchsorted(DEBUT), marche.col("TRX")
+    assert len(df) == n and df.index[0] == DEBUT and df.index[-1] == FIN - UNE_HEURE and df.attrs["manquantes"] == 0
+    for col, tab in (("o", marche.o), ("h", marche.h), ("l", marche.l), ("c", marche.c)):
+        assert np.allclose(df[col], tab[a:a + n, k])
+    assert np.allclose(df["v"] * df["c"], marche.v[a:a + n, k])
+    demandes = [p for u, p in faux.appels if u == KUCOIN]
+    assert 6 < len(demandes) < 12 and all(p["type"] == "1hour" for p in demandes)  # des lots de 1400 heures
+
+
+def test_kucoin_sans_trou_que_la_fin_soit_comprise_ou_non_et_avec_ses_heures_vides(marche):
+    comprise = reel.bougies_kucoin("TRX-USDT", DEBUT, FIN, FauxCoinbase(marche, fin_incluse=True), dormir=rapide)
+    exclue = reel.bougies_kucoin("TRX-USDT", DEBUT, FIN, FauxCoinbase(marche, fin_incluse=False), dormir=rapide)
+    pd.testing.assert_frame_equal(comprise, exclue)
+    assert exclue.attrs["manquantes"] == 0
+    h = pd.Timestamp("2025-08-01T05:00:00Z")
+    trous = reel.bougies_kucoin("TRX-USDT", DEBUT, FIN, FauxCoinbase(marche, trous=[h, h + UNE_HEURE]), dormir=rapide)
+    assert trous.attrs["manquantes"] == 2 and len(trous) == len(exclue)  # une bougie plate, comme chez Coinbase
+
+
+def test_kucoin_s_arrete_si_les_colonnes_sont_dans_un_autre_ordre(marche):
+    faux = FauxCoinbase(marche)
+
+    def melange(url, params=None):
+        rep = faux(url, params)
+        rep["data"] = [[x[0], x[1], x[3], x[4], x[2], x[5], x[6]] for x in rep["data"]]  # ouverture, haut, bas, clôture
+        return rep
+
+    with pytest.raises(ErreurSource, match="autre ordre"):
+        reel.bougies_kucoin("TRX-USDT", DEBUT, FIN, melange, dormir=rapide)
+
+    def millisecondes(url, params=None):
+        rep = faux(url, params)
+        rep["data"] = [[str(int(x[0]) * 1000)] + x[1:] for x in rep["data"]]
+        return rep
+
+    with pytest.raises(ErreurSource, match="millisecondes"):
+        reel.bougies_kucoin("TRX-USDT", DEBUT, FIN, millisecondes, dormir=rapide)
+
+
+def test_kucoin_une_erreur_de_code_est_nommee(marche):
+    with pytest.raises(ProduitIntrouvable, match="TRX-USDT"):
+        reel.bougies_kucoin("TRX-USDT", DEBUT, FIN, FauxCoinbase(marche, absents_kucoin=["TRX"]), dormir=rapide)
+    with pytest.raises(ErreurSource, match="429000"):
+        reel.bougies_kucoin("TRX-USDT", DEBUT, FIN, lambda url, params=None: {"code": "429000", "msg": "Too many requests"}, dormir=rapide)
+    with pytest.raises(ErreurSource, match="inattendue"):
+        reel.bougies_kucoin("TRX-USDT", DEBUT, FIN, lambda url, params=None: ["pas", "un", "dict"], dormir=rapide)
+
+
+def test_bnb_tient_dans_la_profondeur_par_defaut_de_420_jours(marche):
+    """Le cas réel du 22 décembre 2026 : les vraies bougies de BNB chez Coinbase commencent le 22 octobre 2025 (426 jours)."""
+    assert mise_a_jour.JOURS_DE_BOUGIES == 420 and mise_a_jour.JOURS_DE_BOUGIES >= 400  # 400 : exigence des indicateurs
+    fin = pd.Timestamp("2026-12-22T08:00:00Z").floor("h")
+    premier = pd.Timestamp("2025-10-22T00:00:00Z")  # BNB-USD, bougies à la journée
+    for jours, attendu in ((460, False), (430, False), (420, True)):
         debut = (fin - pd.Timedelta(days=jours)).normalize()
-        premier = pd.Timestamp("2025-10-01T00:00:00Z")  # BNB-USD chez Coinbase
         assert (premier - debut <= reel.TOLERANCE_DEBUT) is attendu, (jours, debut)
+
+
+def test_des_semaines_sans_bougie_ne_sont_pas_remplies_de_prix_plats(marche):
+    h = pd.Timestamp("2025-08-01T05:00:00Z")
+    # 72 heures de suite : la limite, acceptée
+    ok = bougies_coinbase("ETH-USD", DEBUT, FIN, FauxCoinbase(marche, trous=[h + k * UNE_HEURE for k in range(72)]), dormir=rapide)
+    assert ok.attrs["manquantes"] == 72
+    # 73 heures de suite : refusé, avec la date du début du trou
+    with pytest.raises(HistoriqueInsuffisant, match=r"73 heures de suite sans bougie \(dès le 2025-08-01 05:00 UTC\)"):
+        bougies_coinbase("ETH-USD", DEBUT, FIN, FauxCoinbase(marche, trous=[h + k * UNE_HEURE for k in range(73)]), dormir=rapide)
+    # le cas de BNB : une bougie isolée, puis trois semaines de vide
+    vide = [h + k * UNE_HEURE for k in range(1, 21 * 24)]
+    with pytest.raises(HistoriqueInsuffisant, match="heures de suite sans bougie"):
+        bougies_coinbase("BNB-USD", DEBUT, FIN, FauxCoinbase(marche, trous=vide), dormir=rapide)
+    # des trous partout, jamais longs, mais plus de 5 % du total
+    epars = [DEBUT + UNE_HEURE * k for k in range(1, int((FIN - DEBUT) / UNE_HEURE), 10)]
+    with pytest.raises(HistoriqueInsuffisant, match="plus de 5 %"):
+        bougies_coinbase("ETH-USD", DEBUT, FIN, FauxCoinbase(marche, trous=epars), dormir=rapide)
+
+
+# ------------------------------------------------------------------------------------------------------------------ essai à blanc
+
+def test_l_essai_a_blanc_rejoue_hier_sans_rien_enregistrer(marche, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    sortie = []
+    faux = FauxCoinbase(marche, maintenant=MAINTENANT)
+    assert mise_a_jour.essai_a_blanc(1, lire=faux, maintenant=MAINTENANT, ecrire=sortie.append, pause=0, dormir=rapide) == 0
+    texte = sortie[0]
+    assert "Essai à blanc du 2026-06-15 10:30 UTC (rien n'est enregistré ni publié)" in texte
+    assert "2 calcul(s) rejoué(s) à partir du 2026-06-14" in texte and "Fear & Greed : lu" in texte
+    assert "**2026-06-14**" in texte and "**2026-06-15**" in texte and "régime : indisponible" in texte
+    assert "Signaux de BTC au dernier calcul : trend " in texte and "fear " in texte and "basis Indisponible" in texte
+    assert list(tmp_path.iterdir()) == []  # ni journal, ni instantané
+
+
+def test_l_option_essai_de_la_commande(monkeypatch):
+    appels = []
+    monkeypatch.setattr(mise_a_jour, "essai_a_blanc", lambda n, **k: appels.append(n) or 0)
+    assert mise_a_jour.main(["--essai"]) == 0 and mise_a_jour.main(["--essai", "3"]) == 0
+    assert appels == [1, 3]
+    monkeypatch.setattr(mise_a_jour, "essai_a_blanc", lambda n, **k: (_ for _ in ()).throw(ErreurSource("Coinbase : HTTP 451")))
+    assert mise_a_jour.main(["--essai"]) == 1
 
 
 # ------------------------------------------------------------------------------------------------------------ fichiers GitHub
@@ -375,6 +490,8 @@ def test_les_fichiers_github_sont_coherents():
     assert "--verifier" in ver_texte and "workflow_dispatch" in ver_texte
     # le compte rendu de chaque passage est écrit dans le dépôt, même en cas d'échec ; le journal seulement si le calcul a réussi
     assert "tee -a donnees/verification_sources.txt" in ver_texte and "git add donnees/verification_sources.txt" in ver_texte
+    assert "--essai" in ver_texte and "tee -a donnees/essai_a_blanc.txt" in ver_texte and "donnees/essai_a_blanc.txt\n" in ver_texte
+    assert next(e for e in ver["jobs"]["verifier"]["steps"] if e.get("name") == "Essai à blanc du calcul")["if"] == "always()"
     assert "tee -a donnees/dernier_calcul.txt" in maj_texte and "git add donnees/dernier_calcul.txt" in maj_texte
     enregistrer = next(e for e in maj["jobs"]["calcul"]["steps"] if e.get("name") == "Enregistrer le journal")
     assert enregistrer["if"] == "always()" and "steps.calcul.outcome" in enregistrer["run"]
@@ -446,7 +563,7 @@ def test_avec_des_donnees_reelles_l_interface_ne_parle_plus_de_simulation(site_r
         assert page.evaluate("etiquetteDonnees()") == "Données réelles · règle non validée"
         assert page.locator("[data-cle=retard]").count() == 0
         corps = page.inner_text("body")
-        assert "Prix réels (Coinbase Exchange)" in corps
+        assert f"Prix réels ({reel.SOURCE_MARCHE})" in corps
         sans_simulation(corps)
         page.select_option("#choix-jour", jours_trade[-1])
         page.wait_for_selector("button[data-id]")

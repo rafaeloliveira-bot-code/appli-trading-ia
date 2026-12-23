@@ -1,8 +1,9 @@
 name: Vérifier les sources de données
 
-# À lancer à la main (Actions, puis « Run workflow »). Ne calcule rien : dit si les sources répondent depuis les serveurs
-# de GitHub et quelles bourses cotent les 20 actifs. Le résultat s'affiche sur la page de l'exécution et il est aussi
-# enregistré dans le dépôt (donnees/verification_sources.txt), où on peut le relire sans passer par l'interface.
+# À lancer à la main (Actions, puis « Run workflow »). N'enregistre rien dans le journal : dit si les sources répondent depuis les
+# serveurs de GitHub et quelles bourses cotent les 20 actifs, puis rejoue à blanc le calcul d'hier sur les prix réels pour voir ce que
+# le moteur en fait. Les deux résultats s'affichent sur la page de l'exécution et sont aussi enregistrés dans le dépôt
+# (donnees/verification_sources.txt et donnees/essai_a_blanc.txt), où on peut les relire sans passer par l'interface.
 # Il se relance aussi tout seul quand le code qui lit les sources change (appli/donnees, appli/mise_a_jour.py, ce fichier).
 on:
   workflow_dispatch:
@@ -19,7 +20,7 @@ permissions:
 jobs:
   verifier:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - name: Installer
@@ -32,12 +33,19 @@ jobs:
           mkdir -p donnees
           { date -u +"Contrôle du %F à %H:%M UTC"; echo; } > donnees/verification_sources.txt
           .venv/bin/python -m appli.mise_a_jour --verifier 2>&1 | tee -a donnees/verification_sources.txt
+      - name: Essai à blanc du calcul
+        if: always()
+        run: |
+          set -o pipefail
+          mkdir -p donnees
+          { date -u +"Essai du %F à %H:%M UTC"; echo; } > donnees/essai_a_blanc.txt
+          .venv/bin/python -m appli.mise_a_jour --essai 2>&1 | tee -a donnees/essai_a_blanc.txt
       - name: Garder le résultat dans le dépôt
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add donnees/verification_sources.txt
+          git add donnees/verification_sources.txt donnees/essai_a_blanc.txt
           if git diff --cached --quiet; then
             echo "Rien de nouveau."
           else

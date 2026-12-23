@@ -6,6 +6,7 @@ name: Mise à jour quotidienne
 # Un envoi de code (appli, web, outils, ce fichier) relance aussi le passage : la page se met à jour sans qu'on clique, et le compte
 # rendu (donnees/dernier_calcul.txt) dit tout de suite si la correction a marché. Les envois du robot lui-même (donnees/) ne
 # déclenchent rien : GitHub ne relance pas un workflow depuis les envois faits par son propre jeton.
+# Une mise en ligne qui a échoué faute de réglage (Pages, source « GitHub Actions ») se rattrape en relançant ce passage : le calcul du jour est déjà dans le journal.
 on:
   schedule:
     - cron: "20 7 * * *"

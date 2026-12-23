@@ -9,7 +9,7 @@ Ce guide dit pourquoi la page publiée ne bouge pas aujourd'hui, ce qui est prê
 - La page compare le dernier jour calculé à la date réelle à Paris et le dit (« Dernier calcul : 17 déc. », voir `docs/interface.md`). Elle ne fabrique jamais de nouveau jour.
 - Un jour sans proposition est normal : la simulation a donné 159 propositions pour 1 082 calculs (environ 15 %).
 
-## Ce qui est prêt, et pas encore essayé contre les vraies API
+## Ce qui est prêt, et ce qui a été essayé
 
 | Pièce | Rôle |
 |---|---|
@@ -18,7 +18,11 @@ Ce guide dit pourquoi la page publiée ne bouge pas aujourd'hui, ce qui est prê
 | `.github/workflows/verifier_sources.yml` | à lancer d'abord, à la main : dit si les sources répondent depuis GitHub et quelles bourses cotent les 20 actifs |
 | `.github/workflows/mise_a_jour.yml` | tous les jours vers 09:20 à Paris, et à la demande : calcule, enregistre `donnees/journal.db`, met la page en ligne sur GitHub Pages |
 
-`tests/test_reel.py` joue les API avec de fausses réponses bâties sur le marché fictif (`tests/faux_coinbase.py`). Cela prouve la logique de ce côté-ci, pas que Coinbase ou alternative.me répondent ainsi : la page de documentation de Coinbase ne précise ni le format des dates ni l'ordre des bougies, et celle de KuCoin n'étiquette pas les colonnes (le code contrôle leur ordre sur chaque bougie et s'arrête si plus de 2 % sont incohérentes). Le code ne dépend ni de l'un ni de l'autre. Un test a d'ailleurs trouvé un défaut : si `end` est exclu, la dernière heure d'un lot manquait. C'est corrigé.
+`tests/test_reel.py` joue les API avec de fausses réponses bâties sur le marché fictif (`tests/faux_coinbase.py`). Cela prouve la logique de ce côté-ci, pas que les sources répondent ainsi.
+
+**Essayé depuis GitHub les 22 et 23 décembre 2026** (comptes rendus dans `donnees/`) : Coinbase répond et cote 19 des 20 actifs (pas TRX, lu chez KuCoin) ; alternative.me répond ; Binance refuse les serveurs américains (HTTP 451). Le premier passage complet s'est terminé sans erreur, le journal est créé et sa chaîne se vérifie, et l'essai à blanc a rejoué le calcul du 22 décembre sur les prix réels : 0 déclencheur ce jour-là, donc aucun trade. 42 heures sur environ 200 000 (20 actifs × 420 jours × 24 h) n'avaient pas de bougie, 4 au plus pour un même actif, et ont été remplacées par un prix plat.
+
+**Pas encore essayé** : le premier calcul enregistré au journal (celui de 09:00 à Paris, fait par le déclenchement de 09:20), la mise en ligne sur GitHub Pages (le dépôt est privé et Pages n'est pas activé : `donnees/etat_github.txt`), et l'affichage de la page avec ces données sur un vrai iPhone.
 
 ## Ce que vous faites (depuis l'iPhone)
 

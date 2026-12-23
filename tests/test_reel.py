@@ -498,8 +498,17 @@ def test_les_fichiers_github_sont_coherents():
     assert next(e for e in ver["jobs"]["verifier"]["steps"] if e.get("name") == "Garder le résultat dans le dépôt")["if"] == "always()"
     assert "git add donnees/verification_sources.txt donnees/essai_a_blanc.txt donnees/etat_github.txt" in ver_texte  # état du dépôt et de Pages
     rapport = maj["jobs"]["rapport"]
-    assert rapport["needs"] == ["calcul", "deploiement"] and rapport["if"] == "always()" and rapport["permissions"] == {"contents": "write"}
+    assert rapport["needs"] == ["calcul", "deploiement"] and rapport["if"] == "always()" and rapport["permissions"] == {"contents": "write", "pages": "read"}
     assert deploiement["outputs"]["page_url"] and "donnees/dernier_deploiement.txt" in maj_texte
+    # le rapport dit à quelle étape le passage s'est arrêté et ce que GitHub sait de Pages ; la page se prépare avant l'enregistrement
+    etapes = maj["jobs"]["calcul"]["steps"]
+    noms = [e.get("name") for e in etapes]
+    assert maj["jobs"]["calcul"]["outputs"]["etapes"] and {"calcul", "preparer", "envoyer", "bilan"} <= {e.get("id") for e in etapes}
+    assert noms.index("Préparer la page") < noms.index("Enregistrer le journal") < noms.index("Envoyer la page")
+    assert "tee donnees/preparation.txt" in maj_texte and "git add donnees/preparation.txt" in maj_texte
+    assert next(e for e in etapes if e.get("id") == "bilan")["if"] == "always()"
+    assert "configure-pages" not in maj_texte, "le job de calcul n'a pas le droit de lire les réglages de Pages"
+    assert 'gh api "repos/$GITHUB_REPOSITORY/pages"' in maj_texte and "needs.calcul.outputs.etapes" in maj_texte
 
 
 def test_un_des_deux_declenchements_tombe_apres_09h_a_paris_toute_l_annee():

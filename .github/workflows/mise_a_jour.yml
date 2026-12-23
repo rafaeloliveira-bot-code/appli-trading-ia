@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       pret: ${{ steps.calcul.outputs.pret }}
+      etapes: ${{ steps.bilan.outputs.etapes }}
     steps:
       - uses: actions/checkout@v6
       - name: Installer
@@ -47,6 +48,14 @@ jobs:
           { date -u +"Passage du %F à %H:%M UTC"; echo; } > donnees/dernier_calcul.txt
           .venv/bin/python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json 2>&1 | tee -a donnees/dernier_calcul.txt
           if [ -f instantane.json ]; then echo "pret=oui" >> "$GITHUB_OUTPUT"; else echo "pret=non" >> "$GITHUB_OUTPUT"; fi
+      # La page se prépare avant l'enregistrement du journal : le compte rendu de cette étape (donnees/preparation.txt) est ainsi
+      # gardé dans le dépôt avec les autres, même quand elle échoue.
+      - name: Préparer la page
+        id: preparer
+        if: steps.calcul.outputs.pret == 'oui'
+        run: |
+          set -o pipefail
+          .venv/bin/python outils/preparer_hebergement.py --instantane instantane.json --sortie dist/site --zip dist/site.zip 2>&1 | tee donnees/preparation.txt
       # Toujours exécuté : le compte rendu du passage (donnees/dernier_calcul.txt) est gardé même en cas d'échec, pour qu'on
       # puisse le relire dans le dépôt. Le journal, lui, n'est enregistré que si le calcul s'est bien terminé.
       - name: Enregistrer le journal
@@ -55,6 +64,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add donnees/dernier_calcul.txt
+          if [ -f donnees/preparation.txt ]; then git add donnees/preparation.txt; fi
           if [ "${{ steps.calcul.outcome }}" = "success" ] && [ -f donnees/journal.db ]; then git add donnees/journal.db; fi
           if git diff --cached --quiet; then
             echo "Rien de nouveau dans le journal."
@@ -65,17 +75,20 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           fi
-      - name: Préparer la page
-        if: steps.calcul.outputs.pret == 'oui'
-        run: .venv/bin/python outils/preparer_hebergement.py --instantane instantane.json --sortie dist/site --zip dist/site.zip
-      - name: Configurer Pages
-        if: steps.calcul.outputs.pret == 'oui'
-        uses: actions/configure-pages@v5
+      # Pas d'étape « Configurer Pages » : elle lit les réglages de Pages, ce que ce job n'a pas le droit de faire, et la page n'en
+      # a pas besoin (elle fonctionne à la racine d'un site comme dans un sous-dossier).
       - name: Envoyer la page
+        id: envoyer
         if: steps.calcul.outputs.pret == 'oui'
         uses: actions/upload-pages-artifact@v4
         with:
           path: dist/site
+      # Toujours exécuté : dit où le passage s'est arrêté, pour le compte rendu de la mise en ligne.
+      - name: Noter où le passage s'est arrêté
+        id: bilan
+        if: always()
+        run: |
+          echo "etapes=calcul ${{ steps.calcul.outcome }}, préparation ${{ steps.preparer.outcome }}, envoi ${{ steps.envoyer.outcome }}" >> "$GITHUB_OUTPUT"
 
   deploiement:
     needs: calcul
@@ -103,18 +116,23 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pages: read
     steps:
       - uses: actions/checkout@v6
       - name: Écrire le compte rendu de la mise en ligne
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p donnees
           {
             date -u +"Mise en ligne du %F à %H:%M UTC"
             echo
             echo "calcul : ${{ needs.calcul.result }}"
+            echo "étapes du calcul : ${{ needs.calcul.outputs.etapes }}"
             echo "page prête à publier : ${{ needs.calcul.outputs.pret }}"
             echo "déploiement : ${{ needs.deploiement.result }}"
             echo "adresse : ${{ needs.deploiement.outputs.page_url }}"
+            echo "GitHub Pages : $(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '"source " + (.build_type // "?") + ", statut " + (.status // "aucun") + ", adresse " + (.html_url // "?")' 2>&1 | head -c 300)"
           } > donnees/dernier_deploiement.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

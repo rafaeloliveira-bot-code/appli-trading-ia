@@ -4,6 +4,7 @@ name: Vérifier les sources de données
 # serveurs de GitHub et quelles bourses cotent les 20 actifs, puis rejoue à blanc le calcul d'hier sur les prix réels pour voir ce que
 # le moteur en fait. Les deux résultats s'affichent sur la page de l'exécution et sont aussi enregistrés dans le dépôt
 # (donnees/verification_sources.txt et donnees/essai_a_blanc.txt), où on peut les relire sans passer par l'interface.
+# Il écrit aussi donnees/etat_github.txt : le dépôt est-il public, et GitHub Pages est-il activé ?
 # Il se relance aussi tout seul quand le code qui lit les sources change (appli/donnees, appli/mise_a_jour.py, ce fichier).
 on:
   workflow_dispatch:
@@ -16,6 +17,7 @@ on:
 
 permissions:
   contents: write
+  pages: read  # pour lire l'état de GitHub Pages
 
 jobs:
   verifier:
@@ -40,12 +42,26 @@ jobs:
           mkdir -p donnees
           { date -u +"Essai du %F à %H:%M UTC"; echo; } > donnees/essai_a_blanc.txt
           .venv/bin/python -m appli.mise_a_jour --essai 2>&1 | tee -a donnees/essai_a_blanc.txt
+      - name: État du dépôt et de GitHub Pages
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p donnees
+          {
+            date -u +"Contrôle du %F à %H:%M UTC"
+            echo
+            echo "Dépôt : $(gh api "repos/$GITHUB_REPOSITORY" --jq '.visibility' 2>&1)"
+            echo "GitHub Pages :"
+            gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{adresse: .html_url, source: .build_type, statut: .status, public: .public}' 2>&1 || true
+          } > donnees/etat_github.txt
+          cat donnees/etat_github.txt
       - name: Garder le résultat dans le dépôt
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add donnees/verification_sources.txt donnees/essai_a_blanc.txt
+          git add donnees/verification_sources.txt donnees/essai_a_blanc.txt donnees/etat_github.txt
           if git diff --cached --quiet; then
             echo "Rien de nouveau."
           else

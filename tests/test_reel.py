@@ -479,7 +479,7 @@ def test_les_fichiers_github_sont_coherents():
     assert "appli/**" in _declencheurs(maj)["push"]["paths"] and ".github/workflows/mise_a_jour.yml" in _declencheurs(maj)["push"]["paths"]
     assert ".github/workflows/verifier_sources.yml" in _declencheurs(ver)["push"]["paths"]
     assert [c["cron"] for c in _declencheurs(maj)["schedule"]] == ["20 7 * * *", "20 8 * * *"]
-    assert maj["permissions"] == {"contents": "write"} and ver["permissions"] == {"contents": "write"}  # les deux gardent leur compte rendu dans le dépôt
+    assert maj["permissions"] == {"contents": "write"} and ver["permissions"] == {"contents": "write", "pages": "read"}  # les deux gardent leur compte rendu dans le dépôt
     deploiement = maj["jobs"]["deploiement"]
     assert deploiement["needs"] == "calcul" and deploiement["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
     assert deploiement["environment"]["name"] == "github-pages" and maj["concurrency"]["cancel-in-progress"] is False
@@ -496,6 +496,10 @@ def test_les_fichiers_github_sont_coherents():
     enregistrer = next(e for e in maj["jobs"]["calcul"]["steps"] if e.get("name") == "Enregistrer le journal")
     assert enregistrer["if"] == "always()" and "steps.calcul.outcome" in enregistrer["run"]
     assert next(e for e in ver["jobs"]["verifier"]["steps"] if e.get("name") == "Garder le résultat dans le dépôt")["if"] == "always()"
+    assert "git add donnees/verification_sources.txt donnees/essai_a_blanc.txt donnees/etat_github.txt" in ver_texte  # état du dépôt et de Pages
+    rapport = maj["jobs"]["rapport"]
+    assert rapport["needs"] == ["calcul", "deploiement"] and rapport["if"] == "always()" and rapport["permissions"] == {"contents": "write"}
+    assert deploiement["outputs"]["page_url"] and "donnees/dernier_deploiement.txt" in maj_texte
 
 
 def test_un_des_deux_declenchements_tombe_apres_09h_a_paris_toute_l_annee():

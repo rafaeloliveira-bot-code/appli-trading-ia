@@ -87,7 +87,41 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploiement.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deploiement.outputs.page_url }}
     steps:
       - name: Mettre la page en ligne
         id: deploiement
         uses: actions/deploy-pages@v4
+
+  # Toujours exécuté : dit dans le dépôt si le calcul et la mise en ligne ont réussi (donnees/dernier_deploiement.txt), pour qu'on
+  # puisse le relire sans passer par l'interface de GitHub.
+  rapport:
+    needs: [calcul, deploiement]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Écrire le compte rendu de la mise en ligne
+        run: |
+          mkdir -p donnees
+          {
+            date -u +"Mise en ligne du %F à %H:%M UTC"
+            echo
+            echo "calcul : ${{ needs.calcul.result }}"
+            echo "page prête à publier : ${{ needs.calcul.outputs.pret }}"
+            echo "déploiement : ${{ needs.deploiement.result }}"
+            echo "adresse : ${{ needs.deploiement.outputs.page_url }}"
+          } > donnees/dernier_deploiement.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add donnees/dernier_deploiement.txt
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau."
+          else
+            git commit -m "Mise en ligne : passage du $(date -u +%F)"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

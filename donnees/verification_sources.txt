@@ -1,6 +1,6 @@
-Contrôle du 2026-12-23 à 02:11 UTC
+Contrôle du 2026-12-23 à 02:20 UTC
 
-### Sources de données, essai du 2026-12-23 02:11 UTC
+### Sources de données, essai du 2026-12-23 02:20 UTC
 
 | Actif | Coinbase | Kraken | Bitstamp | OKX | KuCoin | Binance | Historique |
 |---|---|---|---|---|---|---|---|

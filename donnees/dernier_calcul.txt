@@ -1,3 +1,5 @@
-Passage du 2026-12-22 à 12:29 UTC
+Passage du 2026-12-23 à 02:11 UTC
 
-ÉCHEC : https://api.exchange.coinbase.com/products/TRX-USD/candles?granularity=3600&start=2025-10-18T00%3A00%3A00Z&end=2025-10-30T11%3A00%3A00Z : introuvable (HTTP 404)
+0 nouveau(x) calcul(s) · 0 au total (dernier : aucun) · 0 proposition(s) · journal intact (0 lignes) · 42 heure(s) sans bougie remplacée(s) par un prix plat
+heures sans bougie, par actif (les plus nombreuses) : ETC 4 · AVAX 3 · APT 3 · BTC 2 · ETH 2 · BNB 2 · SOL 2 · XRP 2 · ADA 2 · DOGE 2
+Pas encore de calcul : le premier se fait à 09:00 (heure de Paris). Aucun instantané écrit.

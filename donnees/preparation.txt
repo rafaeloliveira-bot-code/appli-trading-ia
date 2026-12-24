@@ -1,2 +1,2 @@
-dist/site : 23 fichiers, 204 Ko
+dist/site : 23 fichiers, 208 Ko
 dist/site.zip : 85 Ko (index.html à la racine du zip)

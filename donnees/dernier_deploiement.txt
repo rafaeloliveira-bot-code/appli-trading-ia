@@ -1,8 +1,9 @@
-Mise en ligne du 2026-12-24 à 04:25 UTC
+Mise en ligne du 2026-12-24 à 04:31 UTC
 
 calcul : success
 étapes du calcul : calcul success, préparation success, envoi success
 page prête à publier : oui
 déploiement : success
 adresse : https://rafaeloliveira-bot-code.github.io/appli-trading-ia/
+page publiée : HTTP 200 · titre « Appli Trading IA » · instantané : mode direct, données reelles, dernier jour 2026-12-23, 1 jour(s)
 GitHub Pages : source workflow, statut aucun, adresse https://rafaeloliveira-bot-code.github.io/appli-trading-ia/

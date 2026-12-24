@@ -1,8 +1,8 @@
-Mise en ligne du 2026-12-23 à 13:02 UTC
+Mise en ligne du 2026-12-24 à 04:25 UTC
 
-calcul : failure
-étapes du calcul : calcul success, préparation failure, envoi skipped
+calcul : success
+étapes du calcul : calcul success, préparation success, envoi success
 page prête à publier : oui
-déploiement : skipped
-adresse : 
+déploiement : success
+adresse : https://rafaeloliveira-bot-code.github.io/appli-trading-ia/
 GitHub Pages : source workflow, statut aucun, adresse https://rafaeloliveira-bot-code.github.io/appli-trading-ia/

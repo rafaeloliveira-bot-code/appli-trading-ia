@@ -179,6 +179,19 @@ def _empreintes(db):
         return [r[0] for r in c.execute("SELECT empreinte FROM registre ORDER BY rowid")]
 
 
+def test_le_passage_quotidien_donne_un_site_qui_se_prepare(marche, tmp_path):
+    """Calcul puis préparation de la page, comme le fait le workflow : l'instantané du mode réel doit donner un site complet."""
+    from preparer_hebergement import preparer
+    faux = FauxCoinbase(marche, maintenant=MAINTENANT)
+    db, js = str(tmp_path / "donnees" / "journal.db"), str(tmp_path / "instantane.json")
+    executer(db, js, maintenant=MAINTENANT, lire=faux, dormir=rapide, avertir=lambda *a: None)
+    site = tmp_path / "dist" / "site"
+    preparer(Path(js), site)
+    assert (site / "index.html").exists() and (site / "_headers").exists()
+    publie = list(site.rglob("instantane.json"))
+    assert publie and json.loads(publie[0].read_text(encoding="utf-8"))["meta"]["mode"] == "direct"
+
+
 def test_un_passage_complet_puis_un_rattrapage(marche, tmp_path):
     faux = FauxCoinbase(marche, maintenant=MAINTENANT)
     db, js = str(tmp_path / "donnees" / "journal.db"), str(tmp_path / "instantane.json")

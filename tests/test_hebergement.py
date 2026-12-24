@@ -183,3 +183,29 @@ def test_parcours_complet_sur_le_site_heberge(site):
                            capture_output=True, text=True, timeout=280)
     echecs = [l for l in r.stdout.splitlines() if "✗" in l or "ÉCHECS" in l]
     assert r.returncode == 0, "\n".join(echecs) or r.stderr[-800:]
+
+
+def test_la_preparation_de_la_page_n_a_besoin_que_de_numpy_pandas_scipy(tmp_path):
+    """Sur GitHub, seuls numpy, pandas et scipy sont installés : préparer la page ne doit pas demander le serveur (starlette…).
+
+    Le 23 décembre 2026, la première mise en ligne a échoué là-dessus : « No module named 'starlette' ».
+    """
+    code = (
+        "import sys, importlib.abc\n"
+        "from pathlib import Path\n"
+        "ABSENTS = {'cryptography', 'starlette', 'uvicorn', 'yaml', 'playwright', 'PIL', 'httpx', 'anyio', 'pywebpush'}\n"
+        "class Bloqueur(importlib.abc.MetaPathFinder):\n"
+        "    def find_spec(self, nom, chemin, cible=None):\n"
+        "        if nom.split('.')[0] in ABSENTS:\n"
+        "            raise ImportError('module absent sur GitHub : ' + nom)\n"
+        "sys.meta_path.insert(0, Bloqueur())\n"
+        "sys.dont_write_bytecode = True\n"
+        "sys.path[:0] = [sys.argv[1], sys.argv[1] + '/outils']\n"
+        "import preparer_hebergement\n"
+        "preparer_hebergement.preparer(Path(sys.argv[2]), Path(sys.argv[3]))\n"
+    )
+    sortie = tmp_path / "site"
+    r = subprocess.run([sys.executable, "-I", "-c", code, str(RACINE), str(DONNEES), str(sortie)],
+                       capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-900:]
+    assert (sortie / "index.html").exists() and (sortie / "_headers").exists()

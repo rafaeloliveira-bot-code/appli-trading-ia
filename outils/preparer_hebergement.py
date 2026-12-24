@@ -32,7 +32,7 @@ ICONE_IPHONE = "icones/apple-touch-icon.png"
 
 def en_tetes_hebergeur() -> str:
     """Contenu de `_headers` : les mêmes en-têtes que le serveur de l'application, pour tous les chemins."""
-    from appli.serveur import EN_TETES
+    from appli.entetes import EN_TETES
     return "\n".join(["/*"] + [f"  {nom}: {valeur}" for nom, valeur in EN_TETES.items()]) + "\n"
 
 

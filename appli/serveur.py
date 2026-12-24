@@ -32,6 +32,7 @@ from . import assistant
 from . import notifications as notif
 from .donnees.fournisseurs import FournisseurFictif
 from .donnees.marche_fictif import generer
+from .entetes import CSP, EN_TETES  # noqa: F401  (CSP est relu par les tests)
 from .instantane import construire, en_json
 from .journal import Journal
 from .push import Pousseur, Vapid, abonnement_valide
@@ -43,17 +44,6 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 CID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 LIMITE_CORPS = 16 * 1024
 LIMITE_TEXTE = 500
-# Les styles en ligne (largeur des barres) imposent 'unsafe-inline' côté styles ; aucun script en ligne, aucune connexion hors du site.
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
-       "img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-EN_TETES = {
-    "Content-Security-Policy": CSP,
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "X-Frame-Options": "DENY",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-    "Cross-Origin-Opener-Policy": "same-origin",
-}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml"}
 

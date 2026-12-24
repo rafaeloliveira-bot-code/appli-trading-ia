@@ -119,7 +119,38 @@ jobs:
       pages: read
     steps:
       - uses: actions/checkout@v6
+      # Relit la page telle que GitHub la sert, depuis Internet : elle répond, de quand date le dernier calcul qu'elle affiche.
+      - name: Vérifier la page publiée
+        if: needs.deploiement.result == 'success'
+        continue-on-error: true
+        env:
+          ADRESSE: ${{ needs.deploiement.outputs.page_url }}
+        run: |
+          python3 - <<'PY' | tee ligne_page.txt
+          import json, os, re, time, urllib.request
+          base = os.environ["ADRESSE"].rstrip("/") + "/"
+          def lire(chemin):
+              requete = urllib.request.Request(base + chemin, headers={"Cache-Control": "no-cache"})
+              with urllib.request.urlopen(requete, timeout=30) as reponse:
+                  return reponse.status, reponse.read().decode("utf-8", "replace")
+          resultat = "pas de réponse"
+          for essai in range(6):
+              try:
+                  statut, page = lire("")
+                  titre = re.search(r"<title>([^<]*)</title>", page)
+                  _, brut = lire("donnees/instantane.json")
+                  doc = json.loads(brut)
+                  meta = doc["meta"]
+                  resultat = (f"HTTP {statut} · titre « {titre.group(1) if titre else '?'} » · instantané : mode {meta.get('mode')}, "
+                              f"données {meta.get('donnees')}, dernier jour {doc['jours'][-1]['jour']}, {len(doc['jours'])} jour(s)")
+                  break
+              except Exception as erreur:
+                  resultat = f"illisible ({type(erreur).__name__} : {str(erreur)[:120]})"
+                  time.sleep(10)
+          print(resultat)
+          PY
       - name: Écrire le compte rendu de la mise en ligne
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -132,6 +163,7 @@ jobs:
             echo "page prête à publier : ${{ needs.calcul.outputs.pret }}"
             echo "déploiement : ${{ needs.deploiement.result }}"
             echo "adresse : ${{ needs.deploiement.outputs.page_url }}"
+            echo "page publiée : $(cat ligne_page.txt 2>/dev/null || echo "non vérifiée")"
             echo "GitHub Pages : $(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '"source " + (.build_type // "?") + ", statut " + (.status // "aucun") + ", adresse " + (.html_url // "?")' 2>&1 | head -c 300)"
           } > donnees/dernier_deploiement.txt
           git config user.name "github-actions[bot]"

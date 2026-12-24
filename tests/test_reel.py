@@ -522,6 +522,10 @@ def test_les_fichiers_github_sont_coherents():
     assert next(e for e in etapes if e.get("id") == "bilan")["if"] == "always()"
     assert "configure-pages" not in maj_texte, "le job de calcul n'a pas le droit de lire les réglages de Pages"
     assert 'gh api "repos/$GITHUB_REPOSITORY/pages"' in maj_texte and "needs.calcul.outputs.etapes" in maj_texte
+    verif = next(e for e in rapport["steps"] if e.get("name") == "Vérifier la page publiée")
+    assert verif["if"] == "needs.deploiement.result == 'success'" and verif["continue-on-error"] is True and "donnees/instantane.json" in verif["run"]
+    assert next(e for e in rapport["steps"] if e.get("name") == "Écrire le compte rendu de la mise en ligne")["if"] == "always()"
+    assert "page publiée : " in maj_texte
 
 
 def test_un_des_deux_declenchements_tombe_apres_09h_a_paris_toute_l_annee():

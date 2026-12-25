@@ -37,15 +37,23 @@ class Echec(Exception):
     """Une sonde qui n'a pas lu ce qu'elle cherchait."""
 
 
+DERNIERS_ENTETES: dict = {}  # les en-têtes de la dernière réponse : certaines sources y disent leurs limites de requêtes
+
+
 def ouvrir(url: str, donnees: bytes | None = None) -> tuple[int, bytes]:
     """GET (POST si `donnees`) → (code HTTP, corps). Une erreur HTTP rend son code ; une panne de réseau rend 0 et son texte."""
     requete = urllib.request.Request(url, data=donnees, headers={"User-Agent": "appli-trading-ia/1.0", "Accept": "*/*"})
     try:
         with urllib.request.urlopen(requete, timeout=DELAI) as r:
+            DERNIERS_ENTETES.clear()
+            DERNIERS_ENTETES.update({k.lower(): v for k, v in r.headers.items()})
             return r.status, r.read()
     except urllib.error.HTTPError as e:
+        DERNIERS_ENTETES.clear()
+        DERNIERS_ENTETES.update({k.lower(): v for k, v in (e.headers or {}).items()})
         return e.code, (e.read() or b"")[:400]
     except Exception as e:  # noqa: BLE001
+        DERNIERS_ENTETES.clear()
         return 0, f"{type(e).__name__} : {e}".encode()
 
 
@@ -224,6 +232,22 @@ def bgeometrics(o, chemin: str) -> str:
     return json.dumps(ligne, ensure_ascii=False)[:220]
 
 
+def limites_annoncees() -> str:
+    """Les en-têtes de la dernière réponse qui parlent de limite, de quota ou d'attente."""
+    cles = [k for k in DERNIERS_ENTETES if re.search(r"limit|remaining|reset|retry|quota", k)]
+    return ", ".join(f"{k}={DERNIERS_ENTETES[k]}" for k in cles) or "aucun en-tête de limite"
+
+
+def bgeometrics_historique(o, chemin: str, debut: str, fin: str) -> str:
+    """Une série par jour entre deux dates : combien de jours, lesquels, quelle forme, et les limites dites par le serveur."""
+    d = _json(o, f"{BGEOMETRICS}/{chemin}?startday={debut}&endday={fin}")
+    lignes = d if isinstance(d, list) else (d.get("data") if isinstance(d, dict) else None)
+    if not lignes or not isinstance(lignes[0], dict):
+        raise Echec(f"forme inattendue : {str(d)[:160]}")
+    return (f"{len(lignes)} jours, du {lignes[0].get('d')} au {lignes[-1].get('d')} ; première : {json.dumps(lignes[0], ensure_ascii=False)[:140]} ; "
+            f"dernière : {json.dumps(lignes[-1], ensure_ascii=False)[:140]} ; limites : {limites_annoncees()}")
+
+
 def yahoo_cme(o) -> str:
     d = _json(o, "https://query1.finance.yahoo.com/v8/finance/chart/BTC=F?range=5d&interval=1d")
     meta = d["chart"]["result"][0]["meta"]
@@ -256,11 +280,11 @@ def sondes(o, maintenant: datetime):
         ("basis", "Yahoo Finance · futures bitcoin du CME (BTC=F)", lambda: yahoo_cme(o)),
         ("mvrv, sth, losses", "Coin Metrics (accès libre) · liste des métriques bitcoin", lambda: coinmetrics_catalogue(o)),
         ("mvrv, sth, losses", "Coin Metrics (accès libre) · MVRV, prix réalisé, prix, offre", lambda: coinmetrics_series(o, maintenant)),
-        ("mvrv, sth, losses", "bitcoin-data.com · MVRV", lambda: bgeometrics(o, "mvrv/last")),
-        ("mvrv, sth, losses", "bitcoin-data.com · prix réalisé", lambda: bgeometrics(o, "realized-price/last")),
-        ("mvrv, sth, losses", "bitcoin-data.com · prix réalisé des détenteurs récents", lambda: bgeometrics(o, "sth-realized-price/last")),
-        ("mvrv, sth, losses", "bitcoin-data.com · offre en profit", lambda: bgeometrics(o, "supply-profit/last")),
-        ("mvrv, sth, losses", "bitcoin-data.com · pertes réalisées", lambda: bgeometrics(o, "realized-loss/last")),
+        # Les lectures « last » de ce fournisseur ont répondu au premier sondage (24 décembre) : on ne les redemande pas, la limite est de
+        # 15 requêtes par jour. Reste à connaître la forme de l'historique, dont le seuil de capitulation a besoin, et les limites dites.
+        ("mvrv, sth, losses", "bitcoin-data.com · pertes réalisées, historique de 30 jours", lambda: bgeometrics_historique(o, "realized-loss", j(30), j(0))),
+        ("mvrv, sth, losses", "bitcoin-data.com · coût des détenteurs récents, 10 jours", lambda: bgeometrics_historique(o, "sth-realized-price", j(10), j(0))),
+        ("mvrv, sth, losses", "bitcoin-data.com · offre en profit, 10 jours", lambda: bgeometrics_historique(o, "supply-profit", j(10), j(0))),
     ]
 
 

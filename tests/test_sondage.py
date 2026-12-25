@@ -121,10 +121,12 @@ def _faux_serveur(url, donnees=None):
         return 200, _json({"data": [{"asset": "btc", "metrics": [{"metric": "PriceUSD"}, {"metric": "CapMVRVCur"}, {"metric": "CapRealUSD"}, {"metric": "SplyCur"}]}]})
     if "coinmetrics" in url and "timeseries" in url:
         return 200, _json({"data": [{"asset": "btc", "time": "2026-12-23T00:00:00.000000000Z", "CapMVRVCur": "1.9", "CapRealUSD": "6.1e11", "PriceUSD": "87000", "SplyCur": "20000000"}]})
-    if "bitcoin-data.com" in url and "mvrv" in url:
-        return 200, _json({"d": "2026-12-23", "unixTs": "1766448000", "mvrv": "1.9"})
-    if "bitcoin-data.com" in url and "realized-price" in url:
-        return 200, _json({"d": "2026-12-23", "unixTs": "1766448000"})  # des dates sans aucune valeur : ce n'est pas une donnée
+    if "bitcoin-data.com" in url and "realized-loss?startday=" in url:
+        return 200, _json([{"d": "2026-12-22", "unixTs": 1797897600, "realizedLoss": -1.2e9}, {"d": "2026-12-23", "unixTs": 1797984000, "realizedLoss": -4.95e9}])
+    if "bitcoin-data.com" in url and "sth-realized-price?startday=" in url:
+        return 200, _json([{"d": "2026-12-17", "unixTs": "1797465600", "sthRealizedPrice": "58413.81"}])
+    if "bitcoin-data.com" in url and "supply-profit?startday=" in url:
+        return 200, _json({"data": "pas une liste de jours"})  # une forme que la sonde ne sait pas lire : jamais un OK
     return 404, b"introuvable"
 
 
@@ -141,6 +143,7 @@ def test_des_reponses_de_la_bonne_forme_donnent_des_ok_lisibles():
     assert "PF_XBTUSD" in texte and "FI_XBTUSD_270326" in texte and "PF_ETHUSD" not in texte
     assert "v4/historicalfundingrates : 2 relevés, du 2024-01-01 au 2026-12-23" in texte
     assert "CapMVRVCur" in texte and "mvrv, sth, losses" in texte
+    assert "2 jours, du 2026-12-22 au 2026-12-23" in texte and "realizedLoss" in texte  # historique : bornes et forme lues
     # Les sondes que le faux serveur ne connaît pas restent des échecs dits comme tels, sans casser le reste.
     assert any(x.startswith("[ÉCHEC]") and "HTTP 404" in x for x in sondes)
 
@@ -197,9 +200,18 @@ def test_les_adresses_des_archives_visent_le_bon_fichier(jour):
     assert vues == [f"https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-{jour}.zip"]
 
 
-def test_une_reponse_sans_valeur_chiffree_n_est_pas_un_ok():
+def test_une_forme_que_la_sonde_ne_sait_pas_lire_n_est_pas_un_ok():
     _, lignes = lancer(_faux_serveur)
-    prix_realise = [x for x in lignes if "bitcoin-data.com · prix réalisé (" in x]
-    assert prix_realise and prix_realise[0].startswith("[ÉCHEC]") and "aucune valeur chiffrée" in prix_realise[0]
-    mvrv = [x for x in lignes if "bitcoin-data.com · MVRV" in x]
-    assert mvrv and mvrv[0].startswith("[OK") and '"mvrv": "1.9"' in mvrv[0]
+    profit = [x for x in lignes if "offre en profit, 10 jours" in x]
+    assert profit and profit[0].startswith("[ÉCHEC]") and "forme inattendue" in profit[0]
+    pertes = [x for x in lignes if "pertes réalisées, historique" in x]
+    assert pertes and pertes[0].startswith("[OK") and "limites : aucun en-tête de limite" in pertes[0]
+
+
+def test_les_limites_annoncees_par_le_serveur_sont_rapportees():
+    sonde.DERNIERS_ENTETES.clear()
+    sonde.DERNIERS_ENTETES.update({"x-ratelimit-remaining": "9", "x-ratelimit-limit": "10", "content-type": "application/json"})
+    try:
+        assert sonde.limites_annoncees() == "x-ratelimit-remaining=9, x-ratelimit-limit=10"
+    finally:
+        sonde.DERNIERS_ENTETES.clear()

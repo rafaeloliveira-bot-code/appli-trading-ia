@@ -285,20 +285,28 @@ class FournisseurReel(Fournisseur):
     `hors_prix` : un appelable sans argument qui rend un objet à `valeurs`, `sources` et `bilan` (voir `indicateurs.lire_hors_prix`). Il n'est
     appelé qu'au premier relevé demandé pour `jour_hors_prix`, et une seule fois : un passage qui n'a aucun calcul à faire n'interroge aucune
     source. Ces valeurs sont celles de maintenant : on ne les prête jamais à un autre jour, pour ne rien lire du futur d'un calcul rattrapé.
+    `gardee` : `(jour, lecture)` gardée par un passage précédent. Elle sert, sans rien demander à personne, au relevé de CE jour-là : c'est
+    ainsi que la page garde les cinq signaux du dernier calcul après minuit UTC, quand le prochain calcul n'a pas encore eu lieu.
     Tout ce qui manque reste `None` : le signal s'affiche « Indisponible » et n'entre pas dans le calcul."""
 
     nom = "réel : prix, Fear & Greed et indicateurs gratuits"
 
-    def __init__(self, marche: Marche, indice: pd.Series, hors_prix=None, *, jour_hors_prix=None):
+    def __init__(self, marche: Marche, indice: pd.Series, hors_prix=None, *, jour_hors_prix=None, gardee=None):
         self.btc = marche.j_c["BTC"]
         self.indice = indice
         self._charge = hors_prix
         self._jour_hors_prix = None if jour_hors_prix is None else pd.Timestamp(jour_hors_prix)
         self._hors_prix = None
+        self._gardee_jour, self._gardee = (None, None) if gardee is None else (pd.Timestamp(gardee[0]), gardee[1])
+        self._servie = None  # (jour, lecture) : la lecture hors prix la plus récente que ce fournisseur a donnée
 
     def hors_prix(self):
-        """Le relevé hors prix, ou `None` s'il n'a pas été lu (aucun calcul à faire, ou pas de source branchée)."""
+        """Le relevé hors prix lu par CE passage, ou `None` s'il n'a pas été lu (aucun calcul à faire, ou pas de source branchée)."""
         return self._hors_prix
+
+    def lecture_servie(self):
+        """`(jour, lecture)` : le relevé hors prix le plus récent donné par ce passage, lu ou repris du fichier ; `None` s'il n'en a pas donné."""
+        return self._servie
 
     def releve(self, jour) -> Releve:
         jour = pd.Timestamp(jour)
@@ -306,9 +314,16 @@ class FournisseurReel(Fournisseur):
         v = self.indice.get(jour)
         if v is not None and np.isfinite(v):
             champs["fear_greed"], sources["fear_greed"] = int(v), SOURCE_FEAR_GREED
+        lecture = None
         if self._charge is not None and jour == self._jour_hors_prix:
             if self._hors_prix is None:
                 self._hors_prix = self._charge()
-            champs.update(self._hors_prix.valeurs)
-            sources.update(self._hors_prix.sources)
+            lecture = self._hors_prix
+        elif self._gardee is not None and jour == self._gardee_jour:
+            lecture = self._gardee
+        if lecture is not None:
+            champs.update(lecture.valeurs)
+            sources.update(lecture.sources)
+            if self._servie is None or jour >= self._servie[0]:
+                self._servie = (jour, lecture)
         return Releve(jour=jour, btc=float(self.btc[jour]), sources=sources, **champs)

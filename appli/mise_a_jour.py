@@ -89,7 +89,13 @@ def executer(db: str, sortie_json: str | None, *, maintenant=None, lire=lire_htt
     jour_ref = marche.dernier_jour_clos(fin)  # le jour dont le prochain calcul lira les indicateurs : lus maintenant, ils ne valent que pour lui
     if cache_hors_prix == "auto":
         cache_hors_prix = None if db == ":memory:" else str(Path(db).parent / "hors_prix.json")
-    deja = {}  # la lecture gardée par un passage précédent du même jour, si ce passage en a eu besoin
+    gardee = None  # (jour, lecture) gardée par un passage précédent : celle du dernier jour lu
+    if hors_prix and cache_hors_prix:
+        try:
+            gardee = indicateurs.lecture_gardee(Path(cache_hors_prix).read_text(encoding="utf-8"))
+        except (OSError, ValueError):  # absent, illisible : on lit tout
+            gardee = None
+    deja = gardee[1] if gardee is not None and gardee[0] == jour_ref else None  # la lecture du jour d'aujourd'hui, déjà faite
     charge = None
     if hors_prix:
         # BGeometrics limite l'offre gratuite à 10 requêtes par heure et 15 par jour : deux essais au plus, au lieu des cinq par défaut
@@ -97,15 +103,8 @@ def executer(db: str, sortie_json: str | None, *, maintenant=None, lire=lire_htt
         btc_ref = float(marche.j_c["BTC"][jour_ref])
 
         def charge():
-            gardee = None
-            if cache_hors_prix:
-                try:
-                    gardee = indicateurs.lecture_depuis_texte(Path(cache_hors_prix).read_text(encoding="utf-8"), jour_ref)
-                except (OSError, ValueError):  # absent, illisible : on lit tout
-                    gardee = None
-            deja["lecture"] = gardee
-            return indicateurs.lire_hors_prix(lire_prudent, octets, jour_ref, fin, btc_ref, avertir=avertir, deja=gardee)
-    fournisseur = FournisseurReel(marche, indice, charge, jour_hors_prix=jour_ref)
+            return indicateurs.lire_hors_prix(lire_prudent, octets, jour_ref, fin, btc_ref, avertir=avertir, deja=deja)
+    fournisseur = FournisseurReel(marche, indice, charge, jour_hors_prix=jour_ref, gardee=gardee if hors_prix else None)
     app = Application(marche, fournisseur, journal, mode=MODE_DIRECT, regle=REGLE_REELLE)
     avant = len(journal.calculs)
     app.tick(fin, premier_jour=premier_jour or maintenant.tz_convert(FUSEAU).date())
@@ -117,15 +116,15 @@ def executer(db: str, sortie_json: str | None, *, maintenant=None, lire=lire_htt
     if journal.calculs and sortie_json:
         _ecrire(sortie_json, en_json(construire(app)))
         ecrit = True
-    lecture = fournisseur.hors_prix()
-    if lecture is not None and cache_hors_prix and lecture != deja.get("lecture"):  # une première lecture du jour, ou des signaux relus
+    lecture, servie = fournisseur.hors_prix(), fournisseur.lecture_servie()
+    if lecture is not None and cache_hors_prix and lecture != deja:  # une première lecture du jour, ou des signaux relus
         Path(cache_hors_prix).parent.mkdir(parents=True, exist_ok=True)
         _ecrire(cache_hors_prix, indicateurs.lecture_en_texte(jour_ref, maintenant, lecture))
     return {"calculs_faits": len(journal.calculs) - avant, "calculs": len(journal.calculs), "propositions": len(journal.propositions),
             "dernier_calcul": journal.calculs[-1]["instant"] if journal.calculs else None, "ecrit": ecrit, "journal_lignes": lignes,
             "heures_sans_bougie": sum(marche.manquantes.values()), "manquantes_par_actif": {a: n for a, n in marche.manquantes.items() if n},
-            "fear_greed": indice_ok, "hors_prix": None if lecture is None else lecture.bilan,
-            "hors_prix_repris": [] if lecture is None else list(lecture.repris),
+            "fear_greed": indice_ok, "hors_prix": None if servie is None else servie[1].bilan,
+            "hors_prix_repris": [] if servie is None else list(servie[1].repris), "hors_prix_jour": None if servie is None else servie[0],
             "journal": journal, "app": app}
 
 
@@ -243,15 +242,15 @@ def verifier_sources(lire=lire_http, *, maintenant=None, jours: int = JOURS_DE_B
 
 # ------------------------------------------------------------------------------------------------------------------ essai à blanc
 
-def _lignes_hors_prix(bilan: dict | None, repris=()) -> list[str]:
+def _lignes_hors_prix(bilan: dict | None, repris=(), jour=None) -> list[str]:
     """Pour le compte rendu : ce que chacune des cinq sources hors prix a donné, ou pourquoi elle manque."""
     if bilan is None:
         return ["Signaux hors prix : non lus dans ce passage (ni calcul ni page à produire)."]
     noms = {"sth": "coût des détenteurs récents", "mvrv": "prix réalisé (MVRV)", "losses": "pertes réalisées", "fund": "funding et open interest",
             "basis": "basis"}
-    lignes = [f"- {k} ({noms[k]}) : {bilan.get(k, 'non lu')}" + (" [repris de la lecture déjà faite ce jour-là]" if k in repris else "")
+    lignes = [f"- {k} ({noms[k]}) : {bilan.get(k, 'non lu')}" + (" [repris du fichier, source non relue]" if k in repris else "")
               for k in ("sth", "mvrv", "losses", "fund", "basis")]
-    return ["Signaux hors prix :"] + lignes
+    return [f"Signaux hors prix{'' if jour is None else f' (jour clos {pd.Timestamp(jour):%d/%m/%Y})'} :"] + lignes
 
 
 def essai_a_blanc(jours_en_arriere: int = 1, *, lire=lire_http, maintenant=None, ecrire=print, hors_prix: bool = False, **options) -> int:
@@ -284,7 +283,7 @@ def essai_a_blanc(jours_en_arriere: int = 1, *, lire=lire_http, maintenant=None,
     lectures = d["signaux_actifs"]["BTC"]["lectures"]
     lignes += ["", "Signaux de BTC au dernier calcul : " + " · ".join(f"{x['id']} {x['etat']}" for x in lectures)]
     if hors_prix:
-        lignes += ["", *_lignes_hors_prix(r["hors_prix"], r["hors_prix_repris"])]
+        lignes += ["", *_lignes_hors_prix(r["hors_prix"], r["hors_prix_repris"], r["hors_prix_jour"])]
     else:
         lignes += ["", "Signaux hors prix : non lus dans cet essai (leur source gratuite est limitée à 15 requêtes par jour). "
                        "Le passage quotidien les lit et les détaille dans donnees/dernier_calcul.txt."]
@@ -369,7 +368,7 @@ def main(argv=None) -> int:
     if r["manquantes_par_actif"]:
         detail = " · ".join(f"{a} {n}" for a, n in sorted(r["manquantes_par_actif"].items(), key=lambda x: -x[1])[:10])
         print(f"heures sans bougie, par actif (les plus nombreuses) : {detail}")
-    print("\n".join(_lignes_hors_prix(r["hors_prix"], r["hors_prix_repris"])))
+    print("\n".join(_lignes_hors_prix(r["hors_prix"], r["hors_prix_repris"], r["hors_prix_jour"])))
     if r["ecrit"]:
         print("instantané écrit :", a.json)
     else:

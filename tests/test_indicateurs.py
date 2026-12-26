@@ -386,9 +386,15 @@ def test_un_passage_complet_lit_les_cinq_signaux_hors_prix(simulation, tmp_path)
     assert doc["jours"][-1]["marche"]["regime"] in ("baissier", "haussier")
 
 
-def _passer(marche, hp, lire_tout, db, js, decalage_minutes=0, **options):
-    return executer(db, str(js), maintenant=MAINTENANT + pd.Timedelta(minutes=decalage_minutes), lire=lire_tout, octets=hp.octets,
-                    dormir=lambda s: None, avertir=lambda *a: None, **options)
+def _passer(marche, hp, lire_tout, db, js, decalage_minutes=0, *, maintenant=None, **options):
+    quand = MAINTENANT + pd.Timedelta(minutes=decalage_minutes) if maintenant is None else pd.Timestamp(maintenant)
+    return executer(db, str(js), maintenant=quand, lire=lire_tout, octets=hp.octets, dormir=lambda s: None, avertir=lambda *a: None, **options)
+
+
+def _routeur(marche, hp, quand):
+    """Comme `lire_tout` de `_passage`, mais avec des prix de Coinbase qui vont jusqu'à `quand` : pour un passage un autre jour."""
+    coinbase = FauxCoinbase(marche, maintenant=pd.Timestamp(quand))
+    return lambda url, params=None: hp(url, params) if any(x in url for x in ("bitcoin-data.com", "deribit.com", "okx.com")) else coinbase(url, params)
 
 
 def _lectures_btc(js):
@@ -444,6 +450,54 @@ def test_un_signal_manquant_est_relu_au_passage_suivant_et_les_autres_ne_le_sont
 
     r3 = _passer(marche, hp, lire_tout, db, js, decalage_minutes=120)  # tout est lu : plus rien n'est demandé
     assert sorted(r3["hors_prix_repris"]) == sorted(SIGNAUX) and len(hp.appels) == appels + 4
+
+
+def test_le_lendemain_matin_la_page_garde_les_cinq_signaux_du_dernier_calcul(simulation, tmp_path):
+    """Après minuit UTC, le « jour clos » change alors que le prochain calcul n'a pas eu lieu : la page ne doit pas perdre ses cinq signaux."""
+    marche, hp, lire_tout, db, js = _passage(simulation, tmp_path)
+    _passer(marche, hp, lire_tout, db, js)
+    calcul = _lectures_btc(js)
+    appels = len(hp.appels), len(hp.fichiers)
+
+    tot = pd.Timestamp("2026-06-16T03:00:00Z")  # avant 09:00 à Paris (07:00 UTC) : le calcul du 16 juin n'est pas dû
+    r = _passer(marche, hp, _routeur(marche, hp, tot), db, js, maintenant=tot)
+    assert r["calculs_faits"] == 0
+    assert (len(hp.appels), len(hp.fichiers)) == appels  # rien n'est demandé aux sources
+    assert pd.Timestamp(r["hors_prix_jour"]) == pd.Timestamp("2026-06-14", tz="UTC") and sorted(r["hors_prix_repris"]) == sorted(SIGNAUX)
+    matin = _lectures_btc(js)
+    assert all(matin[i]["etat"] != "Indisponible" for i in SIGNAUX)
+    assert {i: (x["etat"], x["detail"], x["source"]) for i, x in matin.items()} == {i: (x["etat"], x["detail"], x["source"]) for i, x in calcul.items()}
+    assert json.loads((tmp_path / "hors_prix.json").read_text(encoding="utf-8"))["jour"] == "2026-06-14"  # le fichier garde le jour du dernier calcul
+
+    # le calcul du 16 juin lit à son tour, avec le jour clos de ce jour-là, et le fichier suit
+    tard = pd.Timestamp("2026-06-16T10:30:00Z")
+    hp.jour, hp.maintenant = pd.Timestamp("2026-06-15", tz="UTC"), tard  # les sources ont avancé d'un jour, elles aussi
+    r2 = _passer(marche, hp, _routeur(marche, hp, tard), db, js, maintenant=tard)
+    assert r2["calculs_faits"] == 1 and r2["hors_prix_repris"] == [] and all(v.startswith("ok") for v in r2["hors_prix"].values())
+    assert len(hp.appels) == appels[0] + 6  # 4 lectures on-chain, Deribit, OKX
+    assert json.loads((tmp_path / "hors_prix.json").read_text(encoding="utf-8"))["jour"] == "2026-06-15"
+
+
+def test_le_fournisseur_sert_la_lecture_gardee_a_son_jour_et_a_aucun_autre(simulation):
+    marche = simulation.marche
+    jour = marche.j_c.index[-5]
+    gardee = HorsPrix({"sth_cout": 58413.81}, {"sth_cout": "BGeometrics (test)"}, {s: "ok" for s in SIGNAUX}, tuple(SIGNAUX))
+    appels = []
+    f = FournisseurReel(marche, pd.Series({jour: 40, jour - UN_JOUR: 30}), lambda: appels.append(1) or gardee, jour_hors_prix=jour,
+                        gardee=(jour - UN_JOUR, HorsPrix({"sth_cout": 1.0}, {"sth_cout": "d'hier"}, {s: "ok" for s in SIGNAUX})))
+    hier = f.releve(jour - UN_JOUR)
+    assert hier.sth_cout == 1.0 and hier.sources["sth_cout"] == "d'hier" and appels == []  # le jour de la lecture gardée : sans rien demander
+    assert f.releve(jour - 2 * UN_JOUR).sth_cout is None  # un autre jour : rien, jamais la valeur d'un autre jour
+    assert f.lecture_servie()[0] == jour - UN_JOUR and f.hors_prix() is None
+    aujourdhui = f.releve(jour)
+    assert aujourdhui.sth_cout == 58413.81 and appels == [1] and f.lecture_servie()[0] == jour and f.hors_prix() is gardee
+
+
+def test_une_lecture_gardee_se_relit_avec_son_jour():
+    r, _ = lire(FauxHorsPrix(JOUR, MAINT, BTC))
+    trouvee = ind.lecture_gardee(ind.lecture_en_texte(JOUR, MAINT, r))
+    assert trouvee is not None and trouvee[0] == JOUR and trouvee[1] == r and sorted(trouvee[1].repris) == sorted(SIGNAUX)
+    assert ind.lecture_gardee("pas du json") is None and ind.lecture_gardee('{"version": 1, "jour": "demain"}') is None
 
 
 def test_une_lecture_gardee_d_un_autre_jour_n_est_pas_reprise(simulation, tmp_path):
@@ -549,7 +603,7 @@ def test_l_essai_a_blanc_dit_ce_que_chaque_source_a_donne_quand_on_le_demande(si
     assert essai_a_blanc(1, lire=lire_tout, octets=hp.octets, maintenant=MAINTENANT, ecrire=sortie.append, dormir=lambda s: None,
                          avertir=lambda *a: None, hors_prix=True) == 0
     texte = "\n".join(sortie)
-    assert "Signaux hors prix :" in texte
+    assert "Signaux hors prix (jour clos 14/06/2026) :" in texte
     for ligne in ("- sth (coût des détenteurs récents) : ok", "- mvrv (prix réalisé (MVRV)) : ok", "- losses (pertes réalisées) : ok",
                   "- fund (funding et open interest) : ok", "- basis (basis) : indisponible : deribit : HTTP 500"):
         assert ligne in texte

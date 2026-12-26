@@ -352,12 +352,15 @@ def lecture_en_texte(jour, lu_le, lecture: HorsPrix) -> str:
     return json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
-def lecture_depuis_texte(texte: str, jour) -> HorsPrix | None:
-    """La lecture gardée pour `jour`, ou `None` si le texte n'en est pas une, date d'un autre jour ou ne se tient pas : on relit alors tout."""
+def lecture_gardee(texte: str):
+    """`(jour, lecture)` d'un texte écrit par `lecture_en_texte`, ou `None` s'il n'en est pas un ou ne se tient pas : on relit alors tout.
+
+    Les signaux de la lecture rendue sont tous marqués `repris` : rien n'a été relu."""
     try:
         doc = json.loads(texte)
-        if not isinstance(doc, dict) or doc.get("version") != VERSION_LECTURE or doc.get("jour") != f"{pd.Timestamp(jour):%Y-%m-%d}":
+        if not isinstance(doc, dict) or doc.get("version") != VERSION_LECTURE:
             return None
+        jour = pd.Timestamp(doc["jour"], tz="UTC")
         valeurs, sources, bilan = doc["valeurs"], doc["sources"], doc["bilan"]
         champs = {c for cs in CHAMPS.values() for c in cs}
         if not (isinstance(valeurs, dict) and isinstance(sources, dict) and isinstance(bilan, dict)) or set(bilan) != set(SIGNAUX):
@@ -372,6 +375,14 @@ def lecture_depuis_texte(texte: str, jour) -> HorsPrix | None:
         for signal in SIGNAUX:  # un signal « ok » a tous ses champs, avec leur source
             if bilan[signal].startswith("ok") and not all(c in valeurs and c in sources for c in CHAMPS[signal]):
                 return None
-        return HorsPrix({k: float(v) for k, v in valeurs.items()}, dict(sources), dict(bilan))
+        return jour, HorsPrix({k: float(v) for k, v in valeurs.items()}, dict(sources), dict(bilan), SIGNAUX)
     except (ValueError, KeyError, TypeError, AttributeError):
         return None
+
+
+def lecture_depuis_texte(texte: str, jour) -> HorsPrix | None:
+    """La lecture gardée pour `jour`, ou `None` si le texte n'en est pas une, date d'un autre jour ou ne se tient pas."""
+    trouvee = lecture_gardee(texte)
+    if trouvee is None or f"{trouvee[0]:%Y-%m-%d}" != f"{pd.Timestamp(jour):%Y-%m-%d}":
+        return None
+    return trouvee[1]

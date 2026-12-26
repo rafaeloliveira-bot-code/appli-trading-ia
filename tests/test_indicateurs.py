@@ -24,7 +24,7 @@ from appli.donnees import indicateurs as ind  # noqa: E402
 from appli.donnees import reel  # noqa: E402
 from appli.donnees.indicateurs import DERIBIT, OKX_FUNDING, HorsPrix, offre_bitcoin  # noqa: E402
 from appli.donnees.reel import ErreurSource, FournisseurReel, ProduitIntrouvable, lire_octets  # noqa: E402
-from appli.mise_a_jour import essai_a_blanc, executer  # noqa: E402
+from appli.mise_a_jour import essai_a_blanc, executer, lire_signaux_hors_prix, main  # noqa: E402
 
 JOUR = pd.Timestamp("2026-12-23", tz="UTC")  # le dernier jour clos
 MAINT = pd.Timestamp("2026-12-24T08:00:00Z")
@@ -566,6 +566,60 @@ def test_l_essai_a_blanc_ne_touche_pas_aux_sources_hors_prix_par_defaut(simulati
     assert hp.appels == [] and hp.fichiers == []
     texte = "\n".join(sortie)
     assert "non lus dans cet essai" in texte and "donnees/dernier_calcul.txt" in texte
+
+
+def test_la_lecture_seule_des_signaux_dit_ce_que_chaque_source_a_donne_sans_rien_ecrire(simulation, tmp_path):
+    marche, hp, lire_tout, db, js = _passage(simulation, tmp_path)
+    sortie = []
+    code = lire_signaux_hors_prix(lire=lire_tout, octets=hp.octets, maintenant=MAINTENANT, ecrire=sortie.append, avertir=lambda *a: None, dormir=lambda s: None)
+    texte = "\n".join(sortie)
+    assert code == 0
+    assert "pour le jour clos 2026-06-14" in texte and "4 requête(s) à bitcoin-data.com" in texte
+    for ligne in ("- sth (coût des détenteurs récents) : ok", "- mvrv (prix réalisé (MVRV)) : ok", "- losses (pertes réalisées) : ok",
+                  "- fund (funding et open interest) : ok", "- basis (basis) : ok"):
+        assert ligne in texte
+    assert "- sth_cout = 58413.8" in texte and "- basis_annualise = 0.035" in texte
+    assert "BGeometrics (bitcoin-data.com), valeur du 08/06/2026" in texte and "Deribit, future" in texte
+    assert list(tmp_path.iterdir()) == []  # rien n'est écrit, ni journal ni lecture gardée
+
+
+def test_la_lecture_seule_rend_un_code_different_quand_un_signal_manque(simulation, tmp_path):
+    marche, hp, lire_tout, db, js = _passage(simulation, tmp_path, pannes={DERIBIT: ErreurSource("deribit : HTTP 500 après 2 essais")})
+    sortie, avis = [], []
+    code = lire_signaux_hors_prix(lire=lire_tout, octets=hp.octets, maintenant=MAINTENANT, ecrire=sortie.append, avertir=avis.append, dormir=lambda s: None)
+    assert code == 2 and "- basis (basis) : indisponible : deribit : HTTP 500" in "\n".join(sortie) and len(avis) == 1
+
+
+def test_la_commande_lit_les_signaux_hors_prix_sur_demande(monkeypatch):
+    from appli import mise_a_jour
+    appels = []
+    monkeypatch.setattr(mise_a_jour, "lire_signaux_hors_prix", lambda **k: appels.append(k) or 0)
+    assert main(["--lire-hors-prix"]) == 0 and appels == [{}]
+
+
+def test_le_controle_des_sources_ne_lit_les_signaux_hors_prix_que_sur_demande():
+    import yaml
+    texte = (RACINE / ".github" / "workflows" / "verifier_sources.yml").read_text(encoding="utf-8")
+    doc = yaml.safe_load(texte)
+    declencheurs = doc.get("on", doc.get(True))
+    entree = declencheurs["workflow_dispatch"]["inputs"]["lire_hors_prix"]
+    assert entree["type"] == "boolean" and entree["default"] is False  # la case est décochée par défaut
+    etapes = {e.get("name"): e for e in doc["jobs"]["verifier"]["steps"]}
+    essai = etapes["Essai à blanc du calcul"]["run"]
+    assert "--essai" in essai and "--avec-hors-prix" not in essai  # l'essai quotidien ne dépense rien des 15 requêtes
+    lecture = etapes["Lecture des signaux hors prix"]
+    assert "inputs.lire_hors_prix" in lecture["if"] and "[lire-hors-prix]" in lecture["if"]
+    assert "--lire-hors-prix" in lecture["run"] and "donnees/lecture_hors_prix.txt" in lecture["run"] and lecture["continue-on-error"] is True
+    assert "donnees/lecture_hors_prix.txt" in etapes["Garder le résultat dans le dépôt"]["run"]
+
+
+def test_le_passage_quotidien_enregistre_la_lecture_du_jour_avec_le_journal():
+    import yaml
+    texte = (RACINE / ".github" / "workflows" / "mise_a_jour.yml").read_text(encoding="utf-8")
+    etapes = {e.get("name"): e for e in yaml.safe_load(texte)["jobs"]["calcul"]["steps"]}
+    enregistrer = etapes["Enregistrer le journal"]["run"]
+    assert "git add donnees/hors_prix.json" in enregistrer and "steps.calcul.outcome" in enregistrer
+    assert "git restore --worktree -- donnees/hors_prix.json" in enregistrer
 
 
 # ------------------------------------------------------------------------------------------------------------- lire_octets

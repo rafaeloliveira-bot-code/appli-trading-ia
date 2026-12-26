@@ -4,6 +4,7 @@ sur des sources publiques gratuites (BGeometrics, Deribit, OKX, archives de Bina
     python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json
     python -m appli.mise_a_jour --verifier
     python -m appli.mise_a_jour --essai        # rejoue hier à blanc, sans rien enregistrer (ni lire les sources hors prix)
+    python -m appli.mise_a_jour --lire-hors-prix   # lit les cinq signaux hors prix maintenant, sans rien calculer ni enregistrer
 
 À chaque passage : télécharge les bougies à l'heure des 420 derniers jours (Coinbase, et KuCoin pour TRX), ouvre le journal (le crée au premier passage), fait les
 calculs de 09:00 (heure de Paris) qui manquent, fait avancer les trades en cours, vérifie la chaîne du journal, puis écrit l'instantané
@@ -21,7 +22,7 @@ Le fichier ne contient que les valeurs de ce jour et leur source, jamais une sé
 `--verifier` ne calcule rien : il dit si les sources répondent depuis cette machine, quelles bourses cotent les 20 actifs suivis
 et depuis quand la source de chaque actif remonte.
 
-Codes de sortie : 0 tout va bien · 1 une source ne répond pas comme prévu · 3 la chaîne du journal est altérée.
+Codes de sortie : 0 tout va bien · 1 une source ne répond pas comme prévu · 2 (--lire-hors-prix) un signal manque · 3 la chaîne du journal est altérée.
 """
 from __future__ import annotations
 
@@ -292,6 +293,43 @@ def essai_a_blanc(jours_en_arriere: int = 1, *, lire=lire_http, maintenant=None,
     return 0
 
 
+def lire_signaux_hors_prix(*, lire=lire_http, octets=None, maintenant=None, ecrire=print, avertir=print, dormir=time.sleep) -> int:
+    """Lit les cinq signaux hors prix pour le dernier jour clos, comme le fera le prochain calcul : un contrôle des sources réelles.
+
+    Rien n'est calculé, enregistré ni gardé : le passage quotidien fait sa propre lecture. Celle-ci dépense 4 des 15 requêtes gratuites du
+    jour de BGeometrics, donc à ne lancer qu'au besoin. Elle écrit, pour chaque signal, ce qui a été lu, de quelle source et de quelle date."""
+    maintenant = pd.Timestamp.now(tz="UTC") if maintenant is None else pd.Timestamp(maintenant).tz_convert("UTC")
+    octets = lire_octets if octets is None else octets
+    fin = maintenant.floor("h")
+    jour_ref = fin.normalize() - pd.Timedelta(days=1)  # la règle de `Marche.dernier_jour_clos`
+    try:
+        btc = float(reel.bougies_coinbase("BTC-USD", fin - pd.Timedelta(hours=24), fin, lire, dormir=dormir)["c"].iloc[-1])
+    except ErreurSource as e:
+        ecrire(f"ÉCHEC : le prix du bitcoin manque ({e}) : le basis ne peut pas être contrôlé.")
+        return 1
+    lire_prudent = functools.partial(lire_http, essais=2, attente=4.0) if lire is lire_http else lire
+    requetes = []
+
+    def compter(url, params=None):
+        if "bitcoin-data.com" in url:
+            requetes.append(url)
+        return lire_prudent(url, params)
+
+    debut = time.monotonic()
+    lecture = indicateurs.lire_hors_prix(compter, octets, jour_ref, fin, btc, avertir=avertir)
+    lignes = [f"### Lecture des signaux hors prix du {maintenant:%Y-%m-%d %H:%M} UTC, pour le jour clos {jour_ref:%Y-%m-%d} (rien n'est calculé ni enregistré)", "",
+              f"BTC {btc:,.0f} $ chez Coinbase · {len(requetes)} requête(s) à bitcoin-data.com · {time.monotonic() - debut:.0f} s".replace(",", " "), "",
+              *_lignes_hors_prix(lecture.bilan), "", "Valeurs lues :"]
+    lignes += [f"- {champ} = {valeur:.6g}" for champ, valeur in sorted(lecture.valeurs.items())]
+    lignes += ["", "Source affichée pour chaque signal :"]
+    par_source: dict[str, list[str]] = {}
+    for champ, texte in sorted(lecture.sources.items()):
+        par_source.setdefault(texte, []).append(champ)
+    lignes += [f"- {', '.join(champs)} : {texte}" for texte, champs in par_source.items()]
+    ecrire("\n".join(lignes))
+    return 0 if all(v.startswith("ok") for v in lecture.bilan.values()) else 2
+
+
 # -------------------------------------------------------------------------------------------------------------------- commande
 
 def main(argv=None) -> int:
@@ -302,11 +340,15 @@ def main(argv=None) -> int:
     ap.add_argument("--verifier", action="store_true", help="vérifie les sources sans rien calculer")
     ap.add_argument("--essai", type=int, nargs="?", const=1, default=None, metavar="JOURS",
                     help="rejoue à blanc le calcul des JOURS derniers jours (1 par défaut) ; rien n'est enregistré")
+    ap.add_argument("--lire-hors-prix", action="store_true",
+                    help="lit les cinq signaux hors prix maintenant (4 des 15 requêtes gratuites du jour de BGeometrics), sans rien calculer ni enregistrer")
     ap.add_argument("--avec-hors-prix", action="store_true",
                     help="avec --essai : lit aussi les cinq signaux hors prix (BGeometrics : 4 des 15 requêtes gratuites du jour)")
     a = ap.parse_args(argv)
     if a.verifier:
         return verifier_sources(jours=a.jours)
+    if a.lire_hors_prix:
+        return lire_signaux_hors_prix()
     if a.essai is not None:
         try:
             return essai_a_blanc(a.essai, jours=a.jours, hors_prix=a.avec_hors_prix)

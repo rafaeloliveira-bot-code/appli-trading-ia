@@ -9,9 +9,16 @@ name: Vérifier les sources de données
 # Ces trois fichiers sont réécrits à chaque exécution : relancer ce contrôle est la façon de relire l'état de GitHub sans ouvrir l'interface.
 # Il écrit enfin donnees/sondage_signaux.txt : quelles sources publiques répondent, depuis GitHub, pour les cinq signaux « Indisponibles »
 # (outils/sonder_sources.py). C'est un sondage : il ne touche ni au journal ni au calcul.
+# Une étape facultative, « Lecture des signaux hors prix », lit les cinq signaux comme le fera le prochain calcul (donnees/lecture_hors_prix.txt) :
+# elle ne tourne que si on coche la case en lançant le contrôle à la main, ou si le message de l'envoi contient [lire-hors-prix].
 # Il se relance aussi tout seul quand le code qui lit les sources change (appli/donnees, appli/mise_a_jour.py, la sonde, ce fichier).
 on:
   workflow_dispatch:
+    inputs:
+      lire_hors_prix:
+        description: "Lire aussi les cinq signaux hors prix (4 des 15 requêtes gratuites du jour de BGeometrics)"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -61,6 +68,15 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/pages" --jq '{adresse: .html_url, source: .build_type, statut: .status, public: .public}' 2>&1 || true
           } > donnees/etat_github.txt
           cat donnees/etat_github.txt
+      - name: Lecture des signaux hors prix
+        if: ${{ always() && (inputs.lire_hors_prix || contains(github.event.head_commit.message, '[lire-hors-prix]')) }}
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          mkdir -p donnees
+          { date -u +"Lecture du %F à %H:%M UTC"; echo; } > donnees/lecture_hors_prix.txt
+          .venv/bin/python -m appli.mise_a_jour --lire-hors-prix 2>&1 | tee -a donnees/lecture_hors_prix.txt
       - name: Sondage des sources pour les signaux manquants
         if: always()
         continue-on-error: true
@@ -76,6 +92,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add donnees/verification_sources.txt donnees/essai_a_blanc.txt donnees/etat_github.txt
           if [ -f donnees/sondage_signaux.txt ]; then git add donnees/sondage_signaux.txt; fi
+          if [ -f donnees/lecture_hors_prix.txt ]; then git add donnees/lecture_hors_prix.txt; fi
           if git diff --cached --quiet; then
             echo "Rien de nouveau."
           else

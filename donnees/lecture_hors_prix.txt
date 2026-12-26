@@ -1,0 +1,29 @@
+Lecture du 2026-12-26 à 03:29 UTC
+
+### Lecture des signaux hors prix du 2026-12-26 03:29 UTC, pour le jour clos 2026-12-25 (rien n'est calculé ni enregistré)
+
+BTC 49 495 $ chez Coinbase · 4 requête(s) à bitcoin-data.com · 11 s
+
+Signaux hors prix :
+- sth (coût des détenteurs récents) : ok · 58 101 $ · valeur du 19/12/2026
+- mvrv (prix réalisé (MVRV)) : ok · 49 801 $ · valeur du 19/12/2026
+- losses (pertes réalisées) : ok · 7 jours de pertes 10.68 Md$ pour un seuil de 20.86 Md$ · 54% de l'offre en profit · valeurs du 25/12/2026 et du 25/12/2026
+- fund (funding et open interest) : ok · funding 1.6% par an · open interest à 57% de son maximum sur 364 jours
+- basis (basis) : ok · 3.1% par an · BTC-26MAR27
+
+Valeurs lues :
+- basis_annualise = 0.0310979
+- funding_annualise = 0.0164821
+- open_interest = 5.45131e+09
+- open_interest_max = 9.63255e+09
+- part_offre_profit = 0.544845
+- pertes_realisees_7j = 1.06831e+10
+- pertes_seuil = 2.08597e+10
+- prix_realise = 49801
+- sth_cout = 58100.7
+
+Source affichée pour chaque signal :
+- basis_annualise : Deribit, future BTC-26MAR27 à 90 jours (approximation des futures du CME)
+- funding_annualise, open_interest, open_interest_max : OKX, BTC-USDT-SWAP, moyenne des 3 derniers versements (24 h), et Binance (archives publiques, BTCUSDT) : open interest du 24/12/2026, maximum sur 364 jours
+- part_offre_profit, pertes_realisees_7j, pertes_seuil : BGeometrics (bitcoin-data.com), pertes réalisées jusqu'au 25/12/2026 et seuil du 95e centile sur l'année précédente, offre en profit du 25/12/2026
+- prix_realise, sth_cout : BGeometrics (bitcoin-data.com), valeur du 19/12/2026 (6 jours avant le calcul)

@@ -1,6 +1,11 @@
-Passage du 2026-12-26 à 03:26 UTC
+Passage du 2026-12-26 à 08:05 UTC
 
-0 nouveau(x) calcul(s) · 3 au total (dernier : 25/12/2026 09:00) · 0 proposition(s) · journal intact (3 lignes) · 42 heure(s) sans bougie remplacée(s) par un prix plat
+1 nouveau(x) calcul(s) · 4 au total (dernier : 26/12/2026 09:00) · 0 proposition(s) · journal intact (4 lignes) · 42 heure(s) sans bougie remplacée(s) par un prix plat
 heures sans bougie, par actif (les plus nombreuses) : ETC 4 · AVAX 3 · APT 3 · BTC 2 · ETH 2 · BNB 2 · SOL 2 · XRP 2 · ADA 2 · DOGE 2
-Signaux hors prix : non lus dans ce passage (ni calcul ni page à produire).
+Signaux hors prix :
+- sth (coût des détenteurs récents) : ok · 58 101 $ · valeur du 19/12/2026
+- mvrv (prix réalisé (MVRV)) : ok · 49 801 $ · valeur du 19/12/2026
+- losses (pertes réalisées) : ok · 7 jours de pertes 10.68 Md$ pour un seuil de 20.86 Md$ · 54% de l'offre en profit · valeurs du 25/12/2026 et du 25/12/2026
+- fund (funding et open interest) : ok · funding 2.1% par an · open interest à 58% de son maximum sur 365 jours
+- basis (basis) : ok · 3.3% par an · BTC-26MAR27
 instantané écrit : instantane.json

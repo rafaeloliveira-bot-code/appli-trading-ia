@@ -1,30 +1,27 @@
-Sondage du 2026-12-25 à 01:54 UTC : ce qui répond depuis les serveurs de GitHub, pour les signaux « Indisponibles ».
+Sondage du 2026-12-26 à 03:21 UTC : ce qui répond depuis les serveurs de GitHub, pour les signaux « Indisponibles ».
 Rien n'est enregistré dans le journal et aucun calcul ne change.
 
-[ÉCHEC] fund · Binance Vision · metrics (open interest) d'hier (0.2 s) : HTTP 404 <?xml version="1.0" encoding="UTF-8"?>
+[ÉCHEC] fund · Binance Vision · metrics (open interest) d'hier (0.5 s) : HTTP 404 <?xml version="1.0" encoding="UTF-8"?>
 <Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message><Key>data/futures/um
-[OK   ] fund · Binance Vision · metrics d'il y a 3 jours (0.1 s) : 11882 octets, 288 lignes ; colonnes : create_time,symbol,sum_open_interest,sum_open_interest_value,count_toptrader_long_short_ratio,sum_toptrader_long_short_ratio,count_long_short_ratio,sum_taker_long_short_vol_ratio ; dernière ligne : 2026-12-22 23:45:00,BTCUSDT,115870.5950000000000000,5555124833.6855670000000000,2.14277614,2.30472000,1.93090880,0.78062000
-[OK   ] fund · Binance Vision · metrics d'il y a un an (0.3 s) : 11388 octets, 288 lignes ; colonnes : create_time,symbol,sum_open_interest,sum_open_interest_value,count_toptrader_long_short_ratio,sum_toptrader_long_short_ratio,count_long_short_ratio,sum_taker_long_short_vol_ratio ; dernière ligne : 2025-12-25 00:00:00,BTCUSDT,92607.0630000000000000,8114906891.6199000000000000,2.60351496,2.30276900,2.27575511,0.69937400
-[OK   ] fund · Binance Vision · liste des metrics (0.7 s) : premier fichier : BTCUSDT-metrics-2020-09-01.zip ; dernier : BTCUSDT-metrics-2026-12-23.zip
-[OK   ] fund · Binance Vision · funding du mois dernier (0.3 s) : 90 relevés ; colonnes : calc_time,funding_interval_hours,last_funding_rate ; dernière ligne : 1796054400000,8,0.00003966
-[OK   ] fund · Binance Vision · liste des funding (0.6 s) : premier fichier : BTCUSDT-fundingRate-2020-01.zip ; dernier : BTCUSDT-fundingRate-2026-11.zip
-[OK   ] fund · OKX · historique du funding BTC (0.1 s) : 100 relevés, du 2026-11-22 au 2026-12-25 ; dernier taux : 0.0000210254008487
-[OK   ] fund · OKX · open interest et volume (rubik) (0.4 s) : 180 jours, du 2026-06-28 au 2026-12-24 ; dernier : ['2390208215.3106', '3982911277.214']
-[OK   ] fund · OKX · historique de l'open interest (0.1 s) : 100 jours, du 2026-09-16 au 2026-12-24 ; dernier : ['3366461.23000001727', '33664.6123000001727', '1666287215.62941854808009']
-[OK   ] fund · Kraken Futures · cours, open interest et funding (0.2 s) : 213 contrats ; PF_XBTUSD (perpetual) cours 49486.58425557714, OI 2236.9765, funding -0.3001833074325
-[OK   ] fund · Kraken Futures · historique du funding (0.2 s) : v4/historicalfundingrates : 8941 relevés, du 2025-12-17 au 2026-12-25
-[OK   ] fund · Deribit · historique du funding BTC (0.9 s) : 720 relevés sur 30 jours, du 2026-11-25 au 2026-12-25 ; dernier : 3.564286519367051e-06
-[ÉCHEC] fund · Bybit · open interest (0.1 s) : HTTP 403 {
+[OK   ] fund · Binance Vision · metrics d'il y a 3 jours (0.2 s) : 11640 octets, 288 lignes ; colonnes : create_time,symbol,sum_open_interest,sum_open_interest_value,count_toptrader_long_short_ratio,sum_toptrader_long_short_ratio,count_long_short_ratio,sum_taker_long_short_vol_ratio ; dernière ligne : 2026-12-23 22:40:00,BTCUSDT,115333.5310000000000000,5434732648.9659210000000000,2.95865017,2.29569000,2.53240305,0.57245700
+[OK   ] fund · Binance Vision · metrics d'il y a un an (0.2 s) : 11698 octets, 288 lignes ; colonnes : create_time,symbol,sum_open_interest,sum_open_interest_value,count_toptrader_long_short_ratio,sum_toptrader_long_short_ratio,count_long_short_ratio,sum_taker_long_short_vol_ratio ; dernière ligne : 2025-12-26 22:30:00,BTCUSDT,92481.3560000000000000,8081546207.5182360000000000,2.89075358,2.34311200,2.57088337,0.39763800
+[OK   ] fund · Binance Vision · liste des metrics (1.0 s) : premier fichier : BTCUSDT-metrics-2020-09-01.zip ; dernier : BTCUSDT-metrics-2026-12-24.zip
+[OK   ] fund · Binance Vision · funding du mois dernier (0.2 s) : 90 relevés ; colonnes : calc_time,funding_interval_hours,last_funding_rate ; dernière ligne : 1796054400000,8,0.00003966
+[OK   ] fund · Binance Vision · liste des funding (1.0 s) : premier fichier : BTCUSDT-fundingRate-2020-01.zip ; dernier : BTCUSDT-fundingRate-2026-11.zip
+[OK   ] fund · OKX · historique du funding BTC (0.2 s) : 100 relevés, du 2026-11-23 au 2026-12-26 ; dernier taux : 0.0000416300871689
+[OK   ] fund · OKX · open interest et volume (rubik) (0.2 s) : 180 jours, du 2026-06-29 au 2026-12-25 ; dernier : ['2408428158.76', '2363688283.9844']
+[OK   ] fund · OKX · historique de l'open interest (0.2 s) : 100 jours, du 2026-09-17 au 2026-12-25 ; dernier : ['3448443.31000001931', '34484.4331000001931', '1702065406.73325953093325']
+[OK   ] fund · Kraken Futures · cours, open interest et funding (0.5 s) : 215 contrats ; PF_XBTUSD (perpetual) cours 49436.77455714193, OI 2367.2464, funding -0.0393868844600165
+[OK   ] fund · Kraken Futures · historique du funding (0.2 s) : v4/historicalfundingrates : 8967 relevés, du 2025-12-17 au 2026-12-26
+[OK   ] fund · Deribit · historique du funding BTC (0.6 s) : 720 relevés sur 30 jours, du 2026-11-26 au 2026-12-26 ; dernier : 7.443610665028209e-05
+[ÉCHEC] fund · Bybit · open interest (0.0 s) : HTTP 403 {
     error:The Amazon CloudFront distribution is configured to block access from your country
 }
 [ÉCHEC] fund · Bybit · historique du funding (0.0 s) : HTTP 403 {
     error:The Amazon CloudFront distribution is configured to block access from your country
 }
-[OK   ] basis · Deribit · futures datés, base annualisée (0.2 s) : BTC-15JAN27 : marque 49521.13, indice 49487.31, base 1.2 %/an ; BTC-1JAN27 : marque 49483.07, indice 49487.31, base -0.4 %/an ; BTC-24SEP27 : marque 50815.64, indice 49487.31, base 3.6 %/an ; BTC-25JUN27 : marque 50270.41, indice 49487.31, base 3.2 %/an ; BTC-26DEC26 : marque 49489.21, indice 49487.31, base 1.1 %/an ; BTC-26FEB27 : marque 49654.93, indice 49487.31, base 2.0 %/an ; BTC-26MAR27 : marque 49788.65, indic
-[OK   ] basis · Kraken Futures · futures à échéance fixe (0.2 s) : 213 contrats ; PF_XBTUSD (perpetual) cours 49488.54817457216, OI 2236.9606, funding -0.3001833074325
+[OK   ] basis · Deribit · futures datés, base annualisée (0.1 s) : BTC-15JAN27 : marque 49496.45, indice 49442.84, base 2.0 %/an ; BTC-1JAN27 : marque 49452.6, indice 49442.84, base 1.2 %/an ; BTC-24SEP27 : marque 50823.86, indice 49442.84, base 3.7 %/an ; BTC-25JUN27 : marque 50301.34, indice 49442.84, base 3.5 %/an ; BTC-26FEB27 : marque 49666.26, indice 49442.84, base 2.7 %/an ; BTC-26MAR27 : marque 49825.16, indice 49442.84, base 3.1 %/an ; BTC-27DEC26 : marque 49439.23, indice 
+[OK   ] basis · Kraken Futures · futures à échéance fixe (0.2 s) : 215 contrats ; PF_XBTUSD (perpetual) cours 49437.17071474567, OI 2367.2567, funding -0.0393868844600165
 [OK   ] basis · Yahoo Finance · futures bitcoin du CME (BTC=F) (0.1 s) : BTC=F cours 49810.0 (CME)
-[ÉCHEC] mvrv, sth, losses · Coin Metrics (accès libre) · liste des métriques bitcoin (0.2 s) : HTTP 400 {"error":{"type":"unsupported_parameter","message":"Unsupported parameter 'assets'."}}
+[ÉCHEC] mvrv, sth, losses · Coin Metrics (accès libre) · liste des métriques bitcoin (0.1 s) : HTTP 400 {"error":{"type":"unsupported_parameter","message":"Unsupported parameter 'assets'."}}
 [ÉCHEC] mvrv, sth, losses · Coin Metrics (accès libre) · MVRV, prix réalisé, prix, offre (0.1 s) : HTTP 403 {"error":{"type":"forbidden","message":"Requested metric 'CapRealUSD' with frequency '1d' for asset 'btc' is not available with supplied cre
-[OK   ] mvrv, sth, losses · bitcoin-data.com · pertes réalisées, historique de 30 jours (0.6 s) : 29 jours, du 2026-11-25 au 2026-12-23 ; première : {"d": "2026-11-25", "unixTs": 1795564800, "realizedLoss": -1534827018.8} ; dernière : {"d": "2026-12-23", "unixTs": 1797984000, "realizedLoss": -4950302958.28} ; limites : x-ratelimit-limit-hour=10, x-ratelimit-remaining-hour=9, x-ratelimit-reset-hour=1798167283, x-ratelimit-limit-day=15, x-ratelimit-remaining-day=14, x-ratelimit-reset-day=1798250083
-[OK   ] mvrv, sth, losses · bitcoin-data.com · coût des détenteurs récents, 10 jours (0.5 s) : 4 jours, du 2026-12-15 au 2026-12-18 ; première : {"d": "2026-12-15", "unixTs": "1.7972928E9", "sthRealizedPrice": "60635.35"} ; dernière : {"d": "2026-12-18", "unixTs": "1.797552E9", "sthRealizedPrice": "58146.34"} ; limites : x-ratelimit-limit-hour=10, x-ratelimit-remaining-hour=8, x-ratelimit-reset-hour=1798167283, x-ratelimit-limit-day=15, x-ratelimit-remaining-day=13, x-ratelimit-reset-day=1798250083
-[OK   ] mvrv, sth, losses · bitcoin-data.com · offre en profit, 10 jours (0.5 s) : 9 jours, du 2026-12-15 au 2026-12-23 ; première : {"d": "2026-12-15", "unixTs": 1797292800, "supplyProfitBtc": 7736628.74837188} ; dernière : {"d": "2026-12-23", "unixTs": 1797984000, "supplyProfitBtc": 9807208.9911424} ; limites : x-ratelimit-limit-hour=10, x-ratelimit-remaining-hour=7, x-ratelimit-reset-hour=1798167283, x-ratelimit-limit-day=15, x-ratelimit-remaining-day=12, x-ratelimit-reset-day=1798250083

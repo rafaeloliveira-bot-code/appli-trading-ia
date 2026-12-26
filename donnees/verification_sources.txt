@@ -1,6 +1,6 @@
-Contrôle du 2026-12-25 à 01:51 UTC
+Contrôle du 2026-12-26 à 03:18 UTC
 
-### Sources de données, essai du 2026-12-25 01:51 UTC
+### Sources de données, essai du 2026-12-26 03:18 UTC
 
 | Actif | Coinbase | Kraken | Bitstamp | OKX | KuCoin | Binance | Historique |
 |---|---|---|---|---|---|---|---|
@@ -32,8 +32,8 @@ Bourses :
 - Kraken : répond, 670 actifs cotés en dollars ou en USDT
 - Bitstamp : répond, 114 actifs cotés en dollars ou en USDT
 - OKX : répond, 504 actifs cotés en dollars ou en USDT
-- KuCoin : répond, 816 actifs cotés en dollars ou en USDT
+- KuCoin : répond, 817 actifs cotés en dollars ou en USDT
 - Binance : inaccessible depuis cette machine (https://api.binance.com/api/v3/exchangeInfo : HTTP 451)
-- Fear & Greed (alternative.me) : répond (dernière valeur : 15 le 2026-12-25)
+- Fear & Greed (alternative.me) : répond (dernière valeur : 15 le 2026-12-26)
 
 Les sources suffisent pour les 20 actifs.

@@ -12,6 +12,17 @@ from appli.donnees.marche import Marche  # noqa: E402
 from appli.journal import Journal  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _pas_de_reseau_pour_les_archives(monkeypatch):
+    """Les archives publiques de Binance (365 fichiers par passage) ne sont jamais lues sur le réseau dans un test : un test qui en a besoin passe
+    son propre `octets`."""
+    from appli.donnees.reel import ErreurSource
+
+    def refuse(url, **_):
+        raise ErreurSource(f"{url} : pas de réseau dans les tests")
+    monkeypatch.setattr("appli.mise_a_jour.lire_octets", refuse)
+
+
 @pytest.fixture(scope="session")
 def simulation():
     from appli import simulation as sim

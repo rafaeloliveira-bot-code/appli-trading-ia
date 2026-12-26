@@ -7,6 +7,9 @@ name: Mise à jour quotidienne
 # rendu (donnees/dernier_calcul.txt) dit tout de suite si la correction a marché. Les envois du robot lui-même (donnees/) ne
 # déclenchent rien : GitHub ne relance pas un workflow depuis les envois faits par son propre jeton.
 # Une mise en ligne qui a échoué faute de réglage (Pages, source « GitHub Actions ») se rattrape en relançant ce passage : le calcul du jour est déjà dans le journal.
+# Les cinq signaux hors prix (BGeometrics, Deribit, OKX, archives de Binance) sont lus une fois par jour, au premier passage de la journée UTC ;
+# la lecture est gardée dans donnees/hors_prix.json avec le journal, et les passages suivants (l'autre déclenchement, un envoi de code) la
+# reprennent sans rien demander : l'offre gratuite de BGeometrics est limitée à 15 requêtes par jour. Un signal manquant est relu au passage suivant.
 on:
   schedule:
     - cron: "20 7 * * *"
@@ -66,12 +69,14 @@ jobs:
           git add donnees/dernier_calcul.txt
           if [ -f donnees/preparation.txt ]; then git add donnees/preparation.txt; fi
           if [ "${{ steps.calcul.outcome }}" = "success" ] && [ -f donnees/journal.db ]; then git add donnees/journal.db; fi
+          if [ "${{ steps.calcul.outcome }}" = "success" ] && [ -f donnees/hors_prix.json ]; then git add donnees/hors_prix.json; fi
           if git diff --cached --quiet; then
             echo "Rien de nouveau dans le journal."
           else
             git commit -m "Journal : passage du $(date -u +%F)"
             # un journal qu'on n'enregistre pas (échec du calcul) ne doit pas rester en travers du rebase
             git restore --worktree -- donnees/journal.db 2>/dev/null || true
+            git restore --worktree -- donnees/hors_prix.json 2>/dev/null || true
             git pull --rebase origin main
             git push origin HEAD:main
           fi

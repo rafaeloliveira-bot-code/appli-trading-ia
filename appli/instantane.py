@@ -252,8 +252,11 @@ def construire(app, *, nb_jours: int = JOURS_HISTORIQUE) -> dict:
                 "journal": "Chaque proposition est enregistrée à sa création, puis ni modifiée ni effacée. 1 R = le montant risqué sur un trade.",
                 "donnees_fictives": "Prix fictifs : aucune donnée de marché réelle n'est connectée. Les résultats affichés ne prouvent rien.",
                 "donnees_note": ("Prix fictifs : aucune donnée de marché réelle n'est connectée. Les résultats affichés ne prouvent rien." if fictives else
-                                 f"Prix réels ({marche.source}), indice Fear & Greed d'alternative.me. Les signaux sans source gratuite sont « Indisponibles » "
-                                 "et n'entrent pas dans le calcul. Cette règle n'a pas été validée sur l'historique réel : une proposition n'est pas une promesse."),
+                                 f"Prix réels ({marche.source}), indice Fear & Greed d'alternative.me, indicateurs on-chain de BGeometrics (bitcoin-data.com), "
+                                 "futures de Deribit, funding d'OKX et open interest des archives publiques de Binance. Le coût des détenteurs récents et le prix "
+                                 "réalisé arrivent avec environ une semaine de retard. Le basis, le funding et l'open interest sont des approximations des mesures "
+                                 "de référence. Quand une source ne répond pas, son signal est « Indisponible » ce jour-là et n'entre pas dans le calcul. "
+                                 "Cette règle n'a pas été validée sur l'historique réel : une proposition n'est pas une promesse."),
                 "retard": notif.NOTE_RETARD,
             },
         },

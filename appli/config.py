@@ -140,9 +140,14 @@ class Drapeaux:
 REGLE = RegleV1()
 DRAPEAUX = Drapeaux()
 
-# Règle des calculs sur données réelles. Les seuils sont ceux de la v1 ; seul le nom change, parce que les sources gratuites
-# ne donnent pas tous les signaux (le coût des détenteurs récents, le prix réalisé, les pertes réalisées, le funding avec
-# l'open interest et la base CME restent « Indisponibles »). Un autre ensemble de signaux est une autre règle : son bilan
-# s'ouvre à part et ne se compare pas à celui de la simulation (doc : « noter la version de la règle »).
+# Règles des calculs sur données réelles. Les seuils sont ceux de la v1 ; seul le nom change, parce que l'ensemble des signaux lus change.
+# Un autre ensemble de signaux est une autre règle : son bilan s'ouvre à part et ne se compare pas à celui de la simulation, ni à celui
+# de la version d'avant (doc : « noter la version de la règle »).
+#   v1.0-prix    : les 23 et 24 décembre 2026. Cinq signaux lus (prix et Fear & Greed), les cinq autres « Indisponibles ».
+#   v1.1-gratuit : depuis le 25 décembre 2026. Les cinq autres sont lus sur des sources gratuites : coût des détenteurs récents, prix réalisé,
+#                  pertes réalisées et offre en profit (BGeometrics, une semaine de retard pour les deux premiers), basis (futures datés de
+#                  Deribit, en remplacement du CME), funding (OKX) et open interest (archives publiques de Binance). Quand une source ne
+#                  répond pas un jour, son signal est « Indisponible » ce jour-là.
 REGLE_PRIX = RegleV1(version="v1.0-prix")
+REGLE_REELLE = RegleV1(version="v1.1-gratuit")
 MODE_DIRECT = "direct"

@@ -2,7 +2,8 @@ name: Vérifier les sources de données
 
 # À lancer à la main (Actions, puis « Run workflow »). N'enregistre rien dans le journal : dit si les sources répondent depuis les
 # serveurs de GitHub et quelles bourses cotent les 20 actifs, puis rejoue à blanc le calcul d'hier sur les prix réels pour voir ce que
-# le moteur en fait. Les deux résultats s'affichent sur la page de l'exécution et sont aussi enregistrés dans le dépôt
+# le moteur en fait (sans lire les cinq signaux hors prix : BGeometrics n'offre que 15 requêtes par jour gratuitement, et c'est le passage
+# quotidien qui les lit ; son compte rendu est donnees/dernier_calcul.txt). Les deux résultats s'affichent sur la page de l'exécution et sont aussi enregistrés dans le dépôt
 # (donnees/verification_sources.txt et donnees/essai_a_blanc.txt), où on peut les relire sans passer par l'interface.
 # Il écrit aussi donnees/etat_github.txt : le dépôt est-il public, et GitHub Pages est-il activé ?
 # Ces trois fichiers sont réécrits à chaque exécution : relancer ce contrôle est la façon de relire l'état de GitHub sans ouvrir l'interface.

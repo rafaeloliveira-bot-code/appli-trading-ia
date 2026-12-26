@@ -49,7 +49,7 @@ def test_une_panne_de_reseau_n_arrete_aucune_sonde():
     code, lignes = lancer(hors_ligne)
     sondes = lignes_sondes(lignes)
     assert code == 0
-    assert len(sondes) == len(sonde.sondes(hors_ligne, MAINTENANT)) >= 20
+    assert len(sondes) == len(sonde.sondes(hors_ligne, MAINTENANT)) >= 15
     assert all(x.startswith("[ÉCHEC]") for x in sondes)
     assert any("hors ligne" in x for x in sondes)  # la cause est dite, pas seulement « échec »
 
@@ -59,7 +59,7 @@ def test_une_source_qui_leve_une_exception_n_arrete_pas_les_autres():
         raise RuntimeError("panne inattendue")
     code, lignes = lancer(casse)
     sondes = lignes_sondes(lignes)
-    assert code == 0 and len(sondes) >= 20
+    assert code == 0 and len(sondes) >= 15
     assert all("forme inattendue : RuntimeError" in x for x in sondes)
 
 
@@ -75,7 +75,7 @@ def test_les_sondes_couvrent_les_cinq_signaux_et_nomment_leurs_sources():
     texte = "\n".join(lancer(hors_ligne)[1])
     for signal in ("fund", "basis", "mvrv, sth, losses"):
         assert f"] {signal} · " in texte
-    for nom in ("Binance Vision", "OKX", "Kraken Futures", "Deribit", "Bybit", "Coin Metrics", "bitcoin-data.com", "Yahoo Finance"):
+    for nom in ("Binance Vision", "OKX", "Kraken Futures", "Deribit", "Bybit", "Coin Metrics", "Yahoo Finance"):
         assert nom in texte
 
 
@@ -143,7 +143,6 @@ def test_des_reponses_de_la_bonne_forme_donnent_des_ok_lisibles():
     assert "PF_XBTUSD" in texte and "FI_XBTUSD_270326" in texte and "PF_ETHUSD" not in texte
     assert "v4/historicalfundingrates : 2 relevés, du 2024-01-01 au 2026-12-23" in texte
     assert "CapMVRVCur" in texte and "mvrv, sth, losses" in texte
-    assert "2 jours, du 2026-12-22 au 2026-12-23" in texte and "realizedLoss" in texte  # historique : bornes et forme lues
     # Les sondes que le faux serveur ne connaît pas restent des échecs dits comme tels, sans casser le reste.
     assert any(x.startswith("[ÉCHEC]") and "HTTP 404" in x for x in sondes)
 
@@ -200,12 +199,17 @@ def test_les_adresses_des_archives_visent_le_bon_fichier(jour):
     assert vues == [f"https://data.binance.vision/data/futures/um/daily/metrics/BTCUSDT/BTCUSDT-metrics-{jour}.zip"]
 
 
-def test_une_forme_que_la_sonde_ne_sait_pas_lire_n_est_pas_un_ok():
-    _, lignes = lancer(_faux_serveur)
-    profit = [x for x in lignes if "offre en profit, 10 jours" in x]
-    assert profit and profit[0].startswith("[ÉCHEC]") and "forme inattendue" in profit[0]
-    pertes = [x for x in lignes if "pertes réalisées, historique" in x]
-    assert pertes and pertes[0].startswith("[OK") and "limites : aucun en-tête de limite" in pertes[0]
+def test_le_fournisseur_on_chain_n_est_plus_sonde_dans_le_sondage_quotidien():
+    """Son offre gratuite est limitée à 15 requêtes par jour : le calcul quotidien en a besoin de 4, le sondage ne les use pas."""
+    texte = "\n".join(lancer(_faux_serveur)[1])
+    assert "bitcoin-data.com" not in texte
+
+
+def test_l_historique_du_fournisseur_on_chain_se_lit_a_la_main():
+    texte = sonde.bgeometrics_historique(_faux_serveur, "realized-loss", "2026-11-24", "2026-12-24")
+    assert "2 jours, du 2026-12-22 au 2026-12-23" in texte and "realizedLoss" in texte and "limites : aucun en-tête de limite" in texte
+    with pytest.raises(sonde.Echec, match="forme inattendue"):
+        sonde.bgeometrics_historique(_faux_serveur, "supply-profit", "2026-12-14", "2026-12-24")  # le faux serveur répond une forme illisible
 
 
 def test_les_limites_annoncees_par_le_serveur_sont_rapportees():

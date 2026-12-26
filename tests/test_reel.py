@@ -200,7 +200,7 @@ def test_un_passage_complet_puis_un_rattrapage(marche, tmp_path):
     assert r1["dernier_calcul"] == "2026-06-15T07:00:00Z"  # 09:00 à Paris
     doc = json.loads(Path(js).read_text(encoding="utf-8"))
     meta = doc["meta"]
-    assert (meta["mode"], meta["donnees"], meta["version_regle"], meta["source_marche"]) == ("direct", "reelles", "v1.0-prix", reel.SOURCE_MARCHE)
+    assert (meta["mode"], meta["donnees"], meta["version_regle"], meta["source_marche"]) == ("direct", "reelles", "v1.1-gratuit", reel.SOURCE_MARCHE)
     assert meta["jour_courant"] == "2026-06-15" and "Prix réels" in meta["textes"]["donnees_note"] and "alternative.me" in meta["textes"]["donnees_note"]
     etats = {x["id"]: x["etat"] for x in doc["signaux_actifs"]["BTC"]["lectures"]}
     assert [i for i, e in etats.items() if e == "Indisponible"] == ["sth", "mvrv", "losses", "fund", "basis"]

@@ -39,6 +39,8 @@ class FauxCoinbase:
             return self._fear_greed(int(params["limit"]))
         if url == KUCOIN:
             return self._kucoin(params)
+        if "/products/" not in url:  # une source que ce faux ne joue pas (indicateurs hors prix, sauf si le test les ajoute) : elle ne répond pas
+            raise ErreurSource(f"{url} : source non simulée dans ce test")
         symbole = url.split("/products/")[1].split("-")[0]
         if symbole in self.absents:
             raise ProduitIntrouvable(f"{url} : introuvable (HTTP 404)")

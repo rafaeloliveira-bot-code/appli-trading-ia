@@ -12,6 +12,7 @@ Règles de ce module :
 """
 from __future__ import annotations
 
+import http.client
 import json
 import time
 import urllib.error
@@ -84,6 +85,26 @@ def lire_http(url: str, params: dict | None = None, *, essais: int = 5, attente:
             if e.code not in (429, 500, 502, 503, 504):  # 451 (région refusée), 403… : réessayer ne change rien
                 raise ErreurSource(f"{url} : {derniere}") from e
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
+            derniere = f"{type(e).__name__} {e}"
+        time.sleep(attente * (2 ** k))
+    raise ErreurSource(f"{url} : {derniere} après {essais} essais")
+
+
+def lire_octets(url: str, *, essais: int = 3, attente: float = 1.0, delai: float = 30.0) -> bytes:
+    """GET d'un fichier. Un 403 ou un 404 veut dire « ce fichier n'existe pas » (S3 répond 403 pour une clé absente) ; 429 et 5xx : on réessaie."""
+    requete = urllib.request.Request(url, headers={"User-Agent": "appli-trading-ia/1.0", "Accept": "*/*"})
+    derniere = ""
+    for k in range(essais):
+        try:
+            with urllib.request.urlopen(requete, timeout=delai) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (403, 404):
+                raise ProduitIntrouvable(f"{url} : introuvable (HTTP {e.code})") from e
+            derniere = f"HTTP {e.code}"
+            if e.code not in (429, 500, 502, 503, 504):
+                raise ErreurSource(f"{url} : {derniere}") from e
+        except (OSError, http.client.HTTPException) as e:
             derniere = f"{type(e).__name__} {e}"
         time.sleep(attente * (2 ** k))
     raise ErreurSource(f"{url} : {derniere} après {essais} essais")
@@ -259,17 +280,35 @@ def fear_greed(lire=lire_http, jours: int = 60) -> pd.Series:
 
 
 class FournisseurReel(Fournisseur):
-    """Ce que les sources gratuites donnent : le prix du bitcoin et l'indice Fear & Greed. Tout le reste est absent (`None`)."""
+    """Ce que les sources gratuites donnent : le prix du bitcoin, l'indice Fear & Greed et, si on en donne le moyen, les cinq autres signaux.
 
-    nom = "réel : prix et Fear & Greed"
+    `hors_prix` : un appelable sans argument qui rend un objet à `valeurs`, `sources` et `bilan` (voir `indicateurs.lire_hors_prix`). Il n'est
+    appelé qu'au premier relevé demandé pour `jour_hors_prix`, et une seule fois : un passage qui n'a aucun calcul à faire n'interroge aucune
+    source. Ces valeurs sont celles de maintenant : on ne les prête jamais à un autre jour, pour ne rien lire du futur d'un calcul rattrapé.
+    Tout ce qui manque reste `None` : le signal s'affiche « Indisponible » et n'entre pas dans le calcul."""
 
-    def __init__(self, marche: Marche, indice: pd.Series):
+    nom = "réel : prix, Fear & Greed et indicateurs gratuits"
+
+    def __init__(self, marche: Marche, indice: pd.Series, hors_prix=None, *, jour_hors_prix=None):
         self.btc = marche.j_c["BTC"]
         self.indice = indice
+        self._charge = hors_prix
+        self._jour_hors_prix = None if jour_hors_prix is None else pd.Timestamp(jour_hors_prix)
+        self._hors_prix = None
+
+    def hors_prix(self):
+        """Le relevé hors prix, ou `None` s'il n'a pas été lu (aucun calcul à faire, ou pas de source branchée)."""
+        return self._hors_prix
 
     def releve(self, jour) -> Releve:
         jour = pd.Timestamp(jour)
+        champs, sources = {}, {}
         v = self.indice.get(jour)
-        if v is None or not np.isfinite(v):
-            return Releve(jour=jour, btc=float(self.btc[jour]))
-        return Releve(jour=jour, btc=float(self.btc[jour]), fear_greed=int(v), sources={"fear_greed": SOURCE_FEAR_GREED})
+        if v is not None and np.isfinite(v):
+            champs["fear_greed"], sources["fear_greed"] = int(v), SOURCE_FEAR_GREED
+        if self._charge is not None and jour == self._jour_hors_prix:
+            if self._hors_prix is None:
+                self._hors_prix = self._charge()
+            champs.update(self._hors_prix.valeurs)
+            sources.update(self._hors_prix.sources)
+        return Releve(jour=jour, btc=float(self.btc[jour]), sources=sources, **champs)

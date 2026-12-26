@@ -19,7 +19,7 @@ Tous les textes de date sont déjà en heure de Paris (`"13 déc. à 09:00"`) : 
 
 | Clé | Contenu |
 |---|---|
-| `meta` | `titre`, `version_appli`, `version_regle` ("v1.0", ou "v1.0-prix" en données réelles), `mode` ("simulation" ou "direct"), `donnees` ("fictives"/"reelles"), `source_marche`, `genere_le`, `jour_courant` ("2026-12-17" : le « aujourd'hui » de la démonstration), `instant_calcul`, `premier_calcul`, `nb_calculs`, `registre` {ok, lignes, erreur, tete}, `heures` {calcul "09:00", expiration "15:00", resume "dimanche 08:00", calme "22:00–08:00"}, `textes` {taille_position, aucun_ordre, journal, donnees_fictives, donnees_note (texte affiché selon la nature des données), retard} |
+| `meta` | `titre`, `version_appli`, `version_regle` ("v1.0" ; "v1.0-prix" ou "v1.1-gratuit" en données réelles), `mode` ("simulation" ou "direct"), `donnees` ("fictives"/"reelles"), `source_marche`, `genere_le`, `jour_courant` ("2026-12-17" : le « aujourd'hui » de la démonstration), `instant_calcul`, `premier_calcul`, `nb_calculs`, `registre` {ok, lignes, erreur, tete}, `heures` {calcul "09:00", expiration "15:00", resume "dimanche 08:00", calme "22:00–08:00"}, `textes` {taille_position, aucun_ordre, journal, donnees_fictives, donnees_note (texte affiché selon la nature des données), retard} |
 | `drapeaux` | `taille_position_visible` (**false**), `ventes_a_decouvert` (**false**), `afficher_levier` (true). Portes juridiques : tant que le premier est faux, aucun montant ni taille de position n'apparaît nulle part. |
 | `regle` | `k_atr` {T: 3.0, M: 2.5}, `frais`, `max_positions`, `seuil_suspension_r` (−41), `trades_pour_conclure` (100) |
 | `jours` | 45 derniers calculs, du plus ancien au plus récent (le dernier = `jour_courant`). Voir 2.1 |
@@ -60,7 +60,7 @@ Les trades plus anciens n'ont que `signaux` (pas de texte de détail) : l'écran
 Les 23 bougies avant `i_creation` sont les jours clos qui ont servi au calcul ; après lui, ce qui s'est passé.
 
 Signaux : `etat` ∈ **"Pour", "Neutre", "Contre", "Risque", "Indisponible"**. « Risque » (la volatilité) ne vote pas : c'est un réglage de taille, jamais un argument pour ou contre.
-« Ce qui soutient (n) » = les "Pour" ; « Ce qui contredit (n) » = les "Contre" ; les "Neutre" et "Indisponible" vont dans un troisième bloc replié. `source` vaut "calcul sur les prix" ou "simulé" (ou le nom d'une source réelle) : **toujours l'afficher**.
+« Ce qui soutient (n) » = les "Pour" ; « Ce qui contredit (n) » = les "Contre" ; les "Neutre" et "Indisponible" vont dans un troisième bloc replié. `source` vaut "calcul sur les prix" ou "simulé" (ou le nom d'une source réelle, avec sa date : « BGeometrics (bitcoin-data.com), valeur du 17/12/2026 (6 jours avant le calcul) », « Deribit, future BTC-26MAR27 à 92 jours (approximation des futures du CME) ») : **toujours l'afficher**.
 
 ### 2.3 Un bilan (`bilans["30"|"90"|"all"]`)
 

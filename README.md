@@ -28,7 +28,7 @@ python outils/essai_navigateur.py                     # parcours complet dans Ch
 python outils/preparer_hebergement.py                 # écrit dist/site/ et dist/site_a_mettre_en_ligne.zip : le site à glisser sur un hébergeur (docs/hebergement.md)
 python -m appli.mise_a_jour --verifier               # les sources de données réelles répondent-elles d'ici ? (docs/mise_a_jour.md)
 python -m appli.mise_a_jour --essai                  # rejoue hier à blanc sur les prix réels, sans rien enregistrer
-python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json   # un passage sur données réelles (journal « direct », règle v1.0-prix)
+python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json   # un passage sur données réelles (journal « direct », règle v1.1-gratuit)
 ```
 
 `dist/application.html` ne demande ni serveur ni réseau (hors polices Google, avec repli sur les polices du système). Le serveur ajoute : réglages et suivis par client, assistant côté serveur, alertes poussées (voir `docs/serveur.md`).
@@ -53,7 +53,7 @@ python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json   # u
 
 ## Ce qui n'est pas fait
 
-1. **Aucune donnée réelle n'a encore été essayée.** Le code des données réelles existe (`docs/mise_a_jour.md`), testé seulement avec de fausses réponses d'API ; cinq signaux sur dix y restent « Indisponibles ». Dans la simulation, le marché est fictif et contient des tendances par construction. Les prix, le financement, l'intérêt ouvert, le MVRV, la peur et l'avidité, la base CME sont simulés ou calculés sur ces prix. Brancher de vraies sources demande d'écrire un `Fournisseur` et de le tester en réel.
+1. **Aucune donnée réelle n'a encore été essayée.** Le code des données réelles existe (`docs/mise_a_jour.md`), testé seulement avec de fausses réponses d'API ; cinq signaux sur dix (coût des détenteurs récents, MVRV, pertes réalisées, funding avec open interest, basis) sont lus sur des sources publiques gratuites, avec une semaine de retard pour deux d'entre eux et des approximations pour les dérivés : voir `docs/mise_a_jour.md`. Dans la simulation, le marché est fictif et contient des tendances par construction. Les prix, le financement, l'intérêt ouvert, le MVRV, la peur et l'avidité, la base CME sont simulés ou calculés sur ces prix. Brancher de vraies sources demande d'écrire un `Fournisseur` et de le tester en réel.
 2. **Les seuils de la règle v1 sont des choix de conception**, pas des résultats d'études. Les dix signaux sont de niveau B : même bien utilisés, un trade peut perdre, et un résultat sur 100 trades trompe environ une fois sur trois.
 3. **Pas de modèle de langage.** L'assistant compose ses réponses à partir des calculs ; un garde-fou (`verifier_reponse`) est prêt pour le jour où un modèle serait branché.
 4. **Alertes poussées : l'envoi réel n'est pas actif ici.** Les réglages, les suivis, les heures calmes, le regroupement et le curseur sont testés ; l'envoi exige la bibliothèque `pywebpush` (absente de cet environnement) et n'a jamais été essayé auprès d'un vrai service de notification. Sans elle, le serveur garde les alertes dans une boîte d'envoi et l'interface le dit.

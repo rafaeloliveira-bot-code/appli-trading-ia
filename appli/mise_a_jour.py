@@ -1,15 +1,22 @@
-"""Calcul quotidien sur données réelles (prix de Coinbase Exchange, indice Fear & Greed d'alternative.me).
+"""Calcul quotidien sur données réelles : prix de Coinbase Exchange, indice Fear & Greed d'alternative.me, et les cinq autres signaux
+sur des sources publiques gratuites (BGeometrics, Deribit, OKX, archives de Binance : voir `donnees/indicateurs.py`).
 
     python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json
     python -m appli.mise_a_jour --verifier
-    python -m appli.mise_a_jour --essai        # rejoue hier à blanc, sans rien enregistrer
+    python -m appli.mise_a_jour --essai        # rejoue hier à blanc, sans rien enregistrer (ni lire les sources hors prix)
 
 À chaque passage : télécharge les bougies à l'heure des 420 derniers jours (Coinbase, et KuCoin pour TRX), ouvre le journal (le crée au premier passage), fait les
 calculs de 09:00 (heure de Paris) qui manquent, fait avancer les trades en cours, vérifie la chaîne du journal, puis écrit l'instantané
 que la page lit. Le journal ne se récrit jamais : ce programme n'y ajoute que de nouvelles lignes.
 
 Le premier calcul est celui du jour du premier passage, s'il est après 09:00 à Paris. Rien n'est rejoué dans le passé : ce journal
-commence le jour où il est ouvert, et les calculs de la simulation n'y figurent pas (mode « direct », règle « v1.0-prix »).
+commence le jour où il est ouvert, et les calculs de la simulation n'y figurent pas (mode « direct », règle « v1.1-gratuit » depuis le
+25 décembre 2026, « v1.0-prix » avant).
+
+Les sources hors prix sont lues une fois par jour (UTC), au premier passage qui en a besoin, et la lecture est gardée dans
+donnees/hors_prix.json : les passages suivants du même jour la reprennent sans rien demander (l'offre gratuite de BGeometrics est limitée
+à 15 requêtes par jour). Un signal qui manquait à la première lecture est relu aux passages suivants ; les autres ne le sont pas.
+Le fichier ne contient que les valeurs de ce jour et leur source, jamais une série.
 
 `--verifier` ne calcule rien : il dit si les sources répondent depuis cette machine, quelles bourses cotent les 20 actifs suivis
 et depuis quand la source de chaque actif remonte.
@@ -19,6 +26,7 @@ Codes de sortie : 0 tout va bien · 1 une source ne répond pas comme prévu · 
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import sys
@@ -28,9 +36,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from .config import FUSEAU, MODE_DIRECT, REGLE_PRIX, SYMBOLES
-from .donnees import reel
-from .donnees.reel import COINBASE, PRODUITS, ErreurSource, FournisseurReel, lire_http
+from .config import FUSEAU, MODE_DIRECT, REGLE_REELLE, SYMBOLES
+from .donnees import indicateurs, reel
+from .donnees.reel import COINBASE, PRODUITS, ErreurSource, FournisseurReel, lire_http, lire_octets
 from .instantane import construire, en_json
 from .journal import Journal
 from .service import Application
@@ -53,12 +61,17 @@ def _ecrire(chemin: str, texte: str) -> None:
     os.replace(tmp, chemin)
 
 
-def executer(db: str, sortie_json: str | None, *, maintenant=None, lire=lire_http, jours: int = JOURS_DE_BOUGIES,
-             pause: float = 0.12, dormir=time.sleep, avertir=print, premier_jour=None) -> dict:
+def executer(db: str, sortie_json: str | None, *, maintenant=None, lire=lire_http, octets=None, jours: int = JOURS_DE_BOUGIES,
+             pause: float = 0.12, dormir=time.sleep, avertir=print, premier_jour=None, hors_prix: bool = True,
+             cache_hors_prix: str | None = "auto") -> dict:
     """Un passage. Lève `ErreurSource` si les prix manquent, `JournalAltere` si la chaîne ne se vérifie plus.
 
-    `premier_jour` : le jour (à Paris) du premier calcul si le journal est vide. Par défaut, aujourd'hui ; l'essai à blanc le recule."""
+    `premier_jour` : le jour (à Paris) du premier calcul si le journal est vide. Par défaut, aujourd'hui ; l'essai à blanc le recule.
+    `hors_prix` : lire aussi les cinq signaux qui ne viennent pas du prix. Une source qui manque ne bloque jamais le calcul.
+    `cache_hors_prix` : le fichier où la lecture du jour est gardée. « auto » : à côté du journal (aucun si le journal est en mémoire) ;
+    `None` : aucun, chaque passage relit tout."""
     maintenant = pd.Timestamp.now(tz="UTC") if maintenant is None else pd.Timestamp(maintenant).tz_convert("UTC")
+    octets = lire_octets if octets is None else octets  # résolu ici : les tests remplacent `lire_octets` pour ne jamais toucher au réseau
     fin = maintenant.floor("h")
     debut = (fin - pd.Timedelta(days=jours)).normalize()
     try:
@@ -72,7 +85,27 @@ def executer(db: str, sortie_json: str | None, *, maintenant=None, lire=lire_htt
     if db != ":memory:":
         Path(db).parent.mkdir(parents=True, exist_ok=True)
     journal = Journal(db)
-    app = Application(marche, FournisseurReel(marche, indice), journal, mode=MODE_DIRECT, regle=REGLE_PRIX)
+    jour_ref = marche.dernier_jour_clos(fin)  # le jour dont le prochain calcul lira les indicateurs : lus maintenant, ils ne valent que pour lui
+    if cache_hors_prix == "auto":
+        cache_hors_prix = None if db == ":memory:" else str(Path(db).parent / "hors_prix.json")
+    deja = {}  # la lecture gardée par un passage précédent du même jour, si ce passage en a eu besoin
+    charge = None
+    if hors_prix:
+        # BGeometrics limite l'offre gratuite à 10 requêtes par heure et 15 par jour : deux essais au plus, au lieu des cinq par défaut
+        lire_prudent = functools.partial(lire_http, essais=2, attente=4.0) if lire is lire_http else lire
+        btc_ref = float(marche.j_c["BTC"][jour_ref])
+
+        def charge():
+            gardee = None
+            if cache_hors_prix:
+                try:
+                    gardee = indicateurs.lecture_depuis_texte(Path(cache_hors_prix).read_text(encoding="utf-8"), jour_ref)
+                except (OSError, ValueError):  # absent, illisible : on lit tout
+                    gardee = None
+            deja["lecture"] = gardee
+            return indicateurs.lire_hors_prix(lire_prudent, octets, jour_ref, fin, btc_ref, avertir=avertir, deja=gardee)
+    fournisseur = FournisseurReel(marche, indice, charge, jour_hors_prix=jour_ref)
+    app = Application(marche, fournisseur, journal, mode=MODE_DIRECT, regle=REGLE_REELLE)
     avant = len(journal.calculs)
     app.tick(fin, premier_jour=premier_jour or maintenant.tz_convert(FUSEAU).date())
     ok, lignes, erreur = journal.verifier()
@@ -83,10 +116,16 @@ def executer(db: str, sortie_json: str | None, *, maintenant=None, lire=lire_htt
     if journal.calculs and sortie_json:
         _ecrire(sortie_json, en_json(construire(app)))
         ecrit = True
+    lecture = fournisseur.hors_prix()
+    if lecture is not None and cache_hors_prix and lecture != deja.get("lecture"):  # une première lecture du jour, ou des signaux relus
+        Path(cache_hors_prix).parent.mkdir(parents=True, exist_ok=True)
+        _ecrire(cache_hors_prix, indicateurs.lecture_en_texte(jour_ref, maintenant, lecture))
     return {"calculs_faits": len(journal.calculs) - avant, "calculs": len(journal.calculs), "propositions": len(journal.propositions),
             "dernier_calcul": journal.calculs[-1]["instant"] if journal.calculs else None, "ecrit": ecrit, "journal_lignes": lignes,
             "heures_sans_bougie": sum(marche.manquantes.values()), "manquantes_par_actif": {a: n for a, n in marche.manquantes.items() if n},
-            "fear_greed": indice_ok, "journal": journal, "app": app}
+            "fear_greed": indice_ok, "hors_prix": None if lecture is None else lecture.bilan,
+            "hors_prix_repris": [] if lecture is None else list(lecture.repris),
+            "journal": journal, "app": app}
 
 
 # ---------------------------------------------------------------------------------------------------------------- vérification
@@ -203,14 +242,28 @@ def verifier_sources(lire=lire_http, *, maintenant=None, jours: int = JOURS_DE_B
 
 # ------------------------------------------------------------------------------------------------------------------ essai à blanc
 
-def essai_a_blanc(jours_en_arriere: int = 1, *, lire=lire_http, maintenant=None, ecrire=print, **options) -> int:
+def _lignes_hors_prix(bilan: dict | None, repris=()) -> list[str]:
+    """Pour le compte rendu : ce que chacune des cinq sources hors prix a donné, ou pourquoi elle manque."""
+    if bilan is None:
+        return ["Signaux hors prix : non lus dans ce passage (ni calcul ni page à produire)."]
+    noms = {"sth": "coût des détenteurs récents", "mvrv": "prix réalisé (MVRV)", "losses": "pertes réalisées", "fund": "funding et open interest",
+            "basis": "basis"}
+    lignes = [f"- {k} ({noms[k]}) : {bilan.get(k, 'non lu')}" + (" [repris de la lecture déjà faite ce jour-là]" if k in repris else "")
+              for k in ("sth", "mvrv", "losses", "fund", "basis")]
+    return ["Signaux hors prix :"] + lignes
+
+
+def essai_a_blanc(jours_en_arriere: int = 1, *, lire=lire_http, maintenant=None, ecrire=print, hors_prix: bool = False, **options) -> int:
     """Rejoue le calcul des derniers jours sur les prix réels, avec un journal en mémoire : rien n'est enregistré ni publié.
+
+    Les signaux hors prix n'y sont lus que si `hors_prix` : leur source gratuite est limitée à 15 requêtes par jour et l'essai n'a pas accès à
+    la lecture gardée par le passage quotidien. C'est ce passage qui les lit, et son compte rendu (donnees/dernier_calcul.txt) les détaille.
 
     Il montre ce que le moteur fait des vraies données (régime, signaux, propositions) sans rien inscrire au journal, qui doit
     rester le compte rendu de ce qui a été calculé en direct. Le premier calcul rejoué est celui d'il y a `jours_en_arriere` jours."""
     maintenant = pd.Timestamp.now(tz="UTC") if maintenant is None else pd.Timestamp(maintenant).tz_convert("UTC")
     premier = maintenant.tz_convert(FUSEAU).date() - timedelta(days=jours_en_arriere)
-    r = executer(":memory:", None, maintenant=maintenant, lire=lire, premier_jour=premier, **options)
+    r = executer(":memory:", None, maintenant=maintenant, lire=lire, premier_jour=premier, hors_prix=hors_prix, **options)
     d = construire(r["app"])
     lignes = [f"### Essai à blanc du {maintenant:%Y-%m-%d %H:%M} UTC (rien n'est enregistré ni publié)", "",
               f"{r['calculs']} calcul(s) rejoué(s) à partir du {premier:%Y-%m-%d} · {r['propositions']} proposition(s) · "
@@ -229,7 +282,12 @@ def essai_a_blanc(jours_en_arriere: int = 1, *, lire=lire_http, maintenant=None,
             lignes.append("Aucun trade. " + (json.dumps(j["raisons"], ensure_ascii=False)[:400] if j["raisons"] else ""))
     lectures = d["signaux_actifs"]["BTC"]["lectures"]
     lignes += ["", "Signaux de BTC au dernier calcul : " + " · ".join(f"{x['id']} {x['etat']}" for x in lectures)]
-    lignes += ["", "Les 5 signaux sans source gratuite sont « Indisponibles » et n'entrent pas dans le calcul."]
+    if hors_prix:
+        lignes += ["", *_lignes_hors_prix(r["hors_prix"], r["hors_prix_repris"])]
+    else:
+        lignes += ["", "Signaux hors prix : non lus dans cet essai (leur source gratuite est limitée à 15 requêtes par jour). "
+                       "Le passage quotidien les lit et les détaille dans donnees/dernier_calcul.txt."]
+    lignes += ["Un signal « Indisponible » n'entre pas dans le calcul ce jour-là."]
     ecrire("\n".join(lignes))
     return 0
 
@@ -244,12 +302,14 @@ def main(argv=None) -> int:
     ap.add_argument("--verifier", action="store_true", help="vérifie les sources sans rien calculer")
     ap.add_argument("--essai", type=int, nargs="?", const=1, default=None, metavar="JOURS",
                     help="rejoue à blanc le calcul des JOURS derniers jours (1 par défaut) ; rien n'est enregistré")
+    ap.add_argument("--avec-hors-prix", action="store_true",
+                    help="avec --essai : lit aussi les cinq signaux hors prix (BGeometrics : 4 des 15 requêtes gratuites du jour)")
     a = ap.parse_args(argv)
     if a.verifier:
         return verifier_sources(jours=a.jours)
     if a.essai is not None:
         try:
-            return essai_a_blanc(a.essai, jours=a.jours)
+            return essai_a_blanc(a.essai, jours=a.jours, hors_prix=a.avec_hors_prix)
         except ErreurSource as e:
             print("ÉCHEC :", e, file=sys.stderr)
             return 1
@@ -267,6 +327,7 @@ def main(argv=None) -> int:
     if r["manquantes_par_actif"]:
         detail = " · ".join(f"{a} {n}" for a, n in sorted(r["manquantes_par_actif"].items(), key=lambda x: -x[1])[:10])
         print(f"heures sans bougie, par actif (les plus nombreuses) : {detail}")
+    print("\n".join(_lignes_hors_prix(r["hors_prix"], r["hors_prix_repris"])))
     if r["ecrit"]:
         print("instantané écrit :", a.json)
     else:

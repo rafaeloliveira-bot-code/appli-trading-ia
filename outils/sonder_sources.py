@@ -280,11 +280,9 @@ def sondes(o, maintenant: datetime):
         ("basis", "Yahoo Finance · futures bitcoin du CME (BTC=F)", lambda: yahoo_cme(o)),
         ("mvrv, sth, losses", "Coin Metrics (accès libre) · liste des métriques bitcoin", lambda: coinmetrics_catalogue(o)),
         ("mvrv, sth, losses", "Coin Metrics (accès libre) · MVRV, prix réalisé, prix, offre", lambda: coinmetrics_series(o, maintenant)),
-        # Les lectures « last » de ce fournisseur ont répondu au premier sondage (24 décembre) : on ne les redemande pas, la limite est de
-        # 15 requêtes par jour. Reste à connaître la forme de l'historique, dont le seuil de capitulation a besoin, et les limites dites.
-        ("mvrv, sth, losses", "bitcoin-data.com · pertes réalisées, historique de 30 jours", lambda: bgeometrics_historique(o, "realized-loss", j(30), j(0))),
-        ("mvrv, sth, losses", "bitcoin-data.com · coût des détenteurs récents, 10 jours", lambda: bgeometrics_historique(o, "sth-realized-price", j(10), j(0))),
-        ("mvrv, sth, losses", "bitcoin-data.com · offre en profit, 10 jours", lambda: bgeometrics_historique(o, "supply-profit", j(10), j(0))),
+        # bitcoin-data.com n'est plus sondé ici : ses lectures « last » (24 décembre) et ses historiques (25 décembre) ont répondu, leurs formes
+        # sont dans appli/donnees/indicateurs.py, et son offre gratuite est limitée à 15 requêtes par jour (10 par heure), que le calcul
+        # quotidien et l'essai à blanc utilisent. `bgeometrics_historique` reste là pour un sondage à la main.
     ]
 
 

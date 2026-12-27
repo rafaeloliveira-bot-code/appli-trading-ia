@@ -47,7 +47,7 @@ Le vocabulaire suit `meta.donnees` (`estFictif()` dans `donnees.js`) :
 
 ## Couleurs et accessibilité
 
-- Jetons de couleur définis sur `:root` (clair), redéfinis pour le sombre sous `@media (prefers-color-scheme: dark)` (gardé par `:root:not([data-theme="light"])`) **et** sous `:root[data-theme="dark"]`. `outils/contrastes.py` (et `tests/test_contrastes.py`) vérifie 28 paires dans les trois cas : texte ≥ 4,5:1, traits et contours ≥ 3:1.
+- Jetons de couleur définis sur `:root` (clair), redéfinis pour le sombre sous `@media (prefers-color-scheme: dark)` (gardé par `:root:not([data-theme="light"])`) **et** sous `:root[data-theme="dark"]`. `outils/contrastes.py` (et `tests/test_contrastes.py`) vérifie 44 paires dans les trois cas (132 contrôles) : texte ≥ 4,5:1, traits et contours ≥ 3:1.
 - Zones du graphique en **bleu et orange**, jamais rouge/vert ; la couleur n'est jamais le seul indice (hachures « sous le stop », libellés, légende).
 - Cibles tactiles d'au moins 44 px, focus visible, `prefers-reduced-motion` respecté, `role="meter"` sur les jauges, pas de `aria-live` sur le prix en direct.
 - Gouttières de 16 px au moins, zones sûres des téléphones (`env(safe-area-inset-*)`), aucun défilement horizontal de 360 à 1 440 px (contrôlé).

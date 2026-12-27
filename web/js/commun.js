@@ -1,5 +1,5 @@
 "use strict";
-/* Appli Trading IA · interface.
+/* Wikitrade · interface.
    Aucun appel réseau vers un tiers. Tout texte affiché vient de l'instantané (JSON) ou de ces fichiers.
    Les données sont toujours insérées avec textContent / createTextNode, jamais avec innerHTML. */
 const App = { ecrans: {}, mode: "instantane", D: null };
@@ -110,6 +110,8 @@ function pastilleEtat(etat) {
   return h("span", { class: "pastille " + (CLASSES_ETAT[etat] || "etat-neutre") }, h("span", { "aria-hidden": "true" }, GLYPHES[etat] || "●"), etat);
 }
 function pastilleNiveau(niveau) { return h("span", { class: "pastille" }, "Preuve " + niveau); }
+/* Pastille ronde avec le symbole de l'actif (décor : le texte voisin dit déjà de quel actif il s'agit). */
+function avatarActif(actif) { return h("span", { class: "avatar", "aria-hidden": "true" }, String(actif).slice(0, 5)); }
 function resultatTrade(t) {
   if (t.statut === "termine") return { texte: fmtR(t.r_net), classe: t.r_net > 0 ? "res-gain" : "res-perte" };
   if (t.statut === "expiree") return { texte: "Expirée", classe: "res-exp" };

@@ -240,7 +240,7 @@ def construire(app, *, nb_jours: int = JOURS_HISTORIQUE) -> dict:
     messages = [m for m in j.messages if m["cree_le"] >= jours[0]["instant"]]
     doc = {
         "meta": {
-            "titre": "Appli Trading IA", "version_appli": VERSION_APPLI, "version_regle": app.version, "mode": app.mode,
+            "titre": "Wikitrade", "version_appli": VERSION_APPLI, "version_regle": app.version, "mode": app.mode,
             "donnees": "fictives" if fictives else "reelles", "source_marche": marche.source,
             "genere_le": pr.iso(marche.fin), "jour_courant": courant["jour"], "instant_calcul": courant["instant"], "fuseau": "Europe/Paris",
             "premier_calcul": j.calculs[0]["instant"], "nb_calculs": len(j.calculs),

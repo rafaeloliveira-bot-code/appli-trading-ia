@@ -1,6 +1,11 @@
-"""Dessine les icônes de l'application (PNG 192, 512, « maskable » et 180 pour l'écran d'accueil de l'iPhone) avec Pillow : bougies, entrée en trait plein, stop en pointillé.
+"""Dessine les icônes de Wikitrade (PNG 192, 512, « maskable » et 180 pour l'écran d'accueil de l'iPhone) avec Pillow.
+
+Le logo est un « W » tracé comme une courbe de prix (creux de plus en plus hauts, dernier sommet le plus haut) avec un point orange
+sur le dernier prix, blanc sur bleu. Dessin original : il ne reprend aucune marque existante.
 
     python outils/icones.py
+
+Les mêmes points servent au logo de l'en-tête (`web/index.html`) : `chemin_svg()` donne le tracé, et un test vérifie qu'ils concordent.
 """
 from __future__ import annotations
 
@@ -9,41 +14,42 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 SORTIE = Path(__file__).resolve().parent.parent / "web" / "icones"
-FOND, BLEU, ORANGE, CLAIR = (19, 32, 51, 255), (111, 179, 240, 255), (240, 138, 60, 255), (232, 237, 244, 255)
+BLEU, BLANC, ORANGE = (11, 84, 230, 255), (255, 255, 255, 255), (255, 153, 64, 255)
+# Le « W » dans un carré de 100 unités : (x, y), y vers le bas.
+POINTS = [(20, 30), (34, 68), (49, 42), (63, 62), (79, 27)]
+LARGEUR_TRAIT = 9.5
+RAYON_POINT = 8.2
+RAYON_COINS = 24  # coins arrondis du carré, en unités
 
 
-def dessiner(taille: int, maskable: bool) -> Image.Image:
-    """Les icônes « maskable » remplissent tout le carré ; le dessin reste dans la zone sûre (60 % du centre)."""
+def chemin_svg() -> str:
+    """Tracé SVG du « W » : `M20 30L34 68L49 42L63 62L79 27`."""
+    (x0, y0), *reste = POINTS
+    return f"M{x0} {y0}" + "".join(f"L{x} {y}" for x, y in reste)
+
+
+def dessiner(taille: int, plein: bool) -> Image.Image:
+    """`plein` : le carré est rempli jusqu'aux bords (icônes « maskable » et iPhone, que le système arrondit lui-même) ;
+    le dessin est alors réduit pour rester dans la zone sûre (le disque central, 80 % de la largeur)."""
     s = 4  # dessin ×4 puis réduction : bords lisses
     n = taille * s
+    u = n / 100  # une unité du dessin
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    if maskable:
-        d.rectangle([0, 0, n, n], fill=FOND)
+    if plein:
+        d.rectangle([0, 0, n, n], fill=BLEU)
     else:
-        d.rounded_rectangle([0, 0, n - 1, n - 1], radius=int(n * 0.22), fill=FOND)
-    marge = n * (0.22 if maskable else 0.16)
-    x0, x1, y0, y1 = marge, n - marge, marge, n - marge
-    largeur, hauteur = x1 - x0, y1 - y0
-    y_entree, y_stop = y0 + hauteur * 0.38, y0 + hauteur * 0.72
-    d.line([x0, y_entree, x1, y_entree], fill=BLEU, width=int(n * 0.025))
-    pas = int(n * 0.05)
-    x = x0
-    while x < x1:  # pointillé du stop
-        d.line([x, y_stop, min(x + pas, x1), y_stop], fill=ORANGE, width=int(n * 0.025))
-        x += pas * 2
-    # cinq bougies : (position, haut, bas, corps haut, corps bas, creuse ?)
-    bougies = [(0.08, 0.30, 0.78, 0.40, 0.66, False), (0.28, 0.20, 0.62, 0.28, 0.54, True), (0.48, 0.28, 0.70, 0.38, 0.62, False),
-               (0.68, 0.10, 0.52, 0.16, 0.44, True), (0.88, 0.05, 0.40, 0.10, 0.34, True)]
-    w = largeur * 0.10
-    for p, haut, bas, ch, cb, creuse in bougies:
-        cx = x0 + largeur * p
-        d.line([cx, y0 + hauteur * haut, cx, y0 + hauteur * bas], fill=CLAIR, width=int(n * 0.014))
-        boite = [cx - w / 2, y0 + hauteur * ch, cx + w / 2, y0 + hauteur * cb]
-        if creuse:
-            d.rectangle(boite, fill=FOND, outline=CLAIR, width=int(n * 0.014))
-        else:
-            d.rectangle(boite, fill=CLAIR)
+        d.rounded_rectangle([0, 0, n - 1, n - 1], radius=int(RAYON_COINS * u), fill=BLEU)
+    echelle = 0.84 if plein else 1.0
+    place = lambda x, y: (n / 2 + (x - 50) * u * echelle, n / 2 + (y - 50) * u * echelle)  # noqa: E731
+    pts = [place(x, y) for x, y in POINTS]
+    largeur = LARGEUR_TRAIT * u * echelle
+    d.line(pts, fill=BLANC, width=int(largeur), joint="curve")
+    for x, y in pts:  # bouts et sommets arrondis
+        d.ellipse([x - largeur / 2, y - largeur / 2, x + largeur / 2, y + largeur / 2], fill=BLANC)
+    x, y = pts[-1]
+    r = RAYON_POINT * u * echelle
+    d.ellipse([x - r, y - r, x + r, y + r], fill=ORANGE)
     return img.resize((taille, taille), Image.LANCZOS)
 
 

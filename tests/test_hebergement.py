@@ -166,7 +166,7 @@ def test_le_site_s_ouvre_comme_chez_un_hebergeur(site, prefixe):
         assert not [u for u in requetes if "/api/" in u], "le site statique ne doit interroger aucun serveur"
         assert page.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => !!r.active), new Promise(r => setTimeout(() => r(false), 8000))])")
         manifeste = page.evaluate("fetch(document.querySelector('link[rel=manifest]').href).then(r => r.json())")
-        assert manifeste["display"] == "standalone" and manifeste["name"] == "Appli Trading IA"
+        assert manifeste["display"] == "standalone" and manifeste["name"] == "Wikitrade"
         for src in [i["src"] for i in manifeste["icons"]] + ["icones/apple-touch-icon.png"]:
             assert page.evaluate("(u) => fetch(new URL(u, document.baseURI)).then(r => r.status)", src) == 200, src
         assert page.eval_on_selector_all("#onglets [data-onglet]", "els => els.length") == 4

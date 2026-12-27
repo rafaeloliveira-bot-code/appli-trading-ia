@@ -1,4 +1,4 @@
-# Appli Trading IA
+# Wikitrade
 
 Application qui **propose des trades crypto expliqués** à partir de signaux documentés, avec leur niveau de preuve, un risque cadré et un journal qu'on ne peut pas réécrire. Elle ne passe aucun ordre.
 
@@ -60,7 +60,9 @@ python -m appli.mise_a_jour --db donnees/journal.db --json instantane.json   # u
 5. **Verrous juridiques fermés** : taille de position masquée tant qu'un juriste n'a pas validé, ventes à découvert désactivées, aucun ordre transmis (spot seulement, pour les magasins d'applications).
 6. **Pas de comptes ni d'authentification** (voulu : le serveur ne connaît aucune personne). Le serveur écoute sur `127.0.0.1` par défaut ; pour l'exposer, le placer derrière HTTPS (nécessaire aux notifications et à l'installation sur téléphone).
 7. **Pas essayé sur de vrais appareils.** Testé dans Chromium (téléphone, tablette et bureau émulés, clair et sombre).
-8. L'identité visuelle reprend la maquette (couleurs, polices, textes, structure) ; le CSS et le balisage sont réécrits, pas copiés pixel à pixel.
+8. **Style Wikitrade (v2).** Le relooking s'inspire des applications de trading grand public : fond blanc ou presque noir, un seul bleu électrique, cartes grises sans contour, boutons et filtres en pilule, grands chiffres, police Inter. Le nom, le logo (un « W » tracé comme une courbe de prix, avec un point orange sur le dernier prix) et la palette sont originaux : aucun logo, nom, couleur ni police d'une marque existante n'est repris. Les règles ne changent pas : bleu et orange (jamais rouge ni vert), contrastes vérifiés, cibles tactiles d'au moins 44 px.
+9. **Le nom « Wikitrade » existe déjà.** Une application iPhone de simulation de trading en CFD s'appelle WikiTrade (éditeur WSAAS LIMITED). Aucune recherche de marque n'a été faite ici : à vérifier avant toute diffusion au-delà d'un usage personnel.
+10. **Le dépôt GitHub s'appelle toujours `appli-trading-ia`**, donc l'adresse de la page reste `…github.io/appli-trading-ia/`. Renommer le dépôt change cette adresse (l'ancienne ne redirige pas) : voir `docs/hebergement.md`.
 
 ## Tests
 

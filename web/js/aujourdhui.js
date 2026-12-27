@@ -58,7 +58,7 @@ function carteTrade(t, jour) {
   const dist = (t.entree - t.stop_initial) / t.entree;
   const suite = t.statut === "termine" ? `${suiteDe()} : terminé, ${fmtR(t.r_net)}.` : t.statut === "expiree" ? suiteDe() + " : proposition expirée, sans entrée." : null;
   return h("article", { class: "carte trade", "aria-label": `${t.actif}, ${libSens(t)}` },
-    h("div", { class: "rangee espace" }, h("h2", {}, `${t.actif} · ${libSens(t)}`), pastilleNiveau(t.niveau)),
+    h("div", { class: "rangee espace entete-carte" }, h("div", { class: "titre-actif" }, avatarActif(t.actif), h("h2", {}, `${t.actif} · ${libSens(t)}`)), pastilleNiveau(t.niveau)),
     h("div", { class: "grille2" },
       h("div", { class: "bloc" }, h("span", { class: "etiquette" }, t.entree_immediate ? "Entrée" : "Entrée à partir de"), h("span", { class: "valeur" }, fmtPrix(t.entree))),
       h("div", { class: "bloc" }, h("span", { class: "etiquette" }, "Stop de sécurité"), h("span", { class: "valeur" }, fmtPrix(t.stop_initial)),

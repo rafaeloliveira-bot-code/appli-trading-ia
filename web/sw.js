@@ -1,7 +1,7 @@
 /* Service worker : garde l'interface (et le dernier instantané) pour qu'elle s'ouvre sans réseau.
    Réseau d'abord, copie en cache en secours : une mise à jour s'affiche dès que le serveur répond.
    Les alertes poussées (si le serveur sait les envoyer) arrivent ici : texte neutre, rien d'autre. */
-const NOM = "ati-v1";
+const NOM = "wikitrade-v1";
 const FICHIERS = ["./", "index.html", "app.css", "manifest.webmanifest", "icones/icone-192.png", "icones/icone-512.png",
   "js/commun.js", "js/donnees.js", "js/etat.js", "js/direct.js", "js/graphique.js", "js/signaux_ui.js", "js/detail.js", "js/aujourdhui.js",
   "js/signaux.js", "js/historique.js", "js/apprendre.js", "js/feuilles.js", "js/app.js"];
@@ -24,7 +24,7 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
-  e.waitUntil(self.registration.showNotification(d.titre || "Appli Trading IA", { body: d.corps || "", tag: d.tag || undefined, data: d.vers || null }));
+  e.waitUntil(self.registration.showNotification(d.titre || "Wikitrade", { body: d.corps || "", tag: d.tag || undefined, data: d.vers || null }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

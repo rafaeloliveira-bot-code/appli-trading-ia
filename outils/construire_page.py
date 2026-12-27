@@ -73,7 +73,7 @@ def construire_artefact(instantane: Path, dossier: Path) -> tuple[Path, int]:
     corps = html[html.index("<body>") + len("<body>"):]
     corps = MOTIF_SCRIPT.sub("", corps).replace("</body>", "").replace("</html>", "").strip()
     fragment = (
-        "<title>Appli Trading IA</title>\n"
+        "<title>Wikitrade</title>\n"
         '<meta name="claude:viewport-fit-sides" content="cover">\n'
         f'<meta name="claude:search" content="{META_RECHERCHE}">\n'
         '<meta name="ati-source" content="statique">\n<meta name="ati-sw" content="non">\n'

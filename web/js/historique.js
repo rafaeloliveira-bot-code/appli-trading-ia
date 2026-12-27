@@ -35,6 +35,7 @@ function ligneProp(t) {
   const r = resultatTrade(t);
   return h("button", { type: "button", class: "ligne-prop", "data-id": t.id, "aria-current": String(!!ETAT.detail && ETAT.detail.id === t.id),
     onclick: () => App.ouvrirDetail(t.id, "history") },
+  avatarActif(t.actif),
   h("span", { class: "principal" }, h("span", { class: "gras" }, `${t.actif} · ${libSens(t)}`),
     h("span", { class: "petit discret" }, `${t.cree_txt} · ${nomDeclencheur(t.declencheur)}`), h("span", { class: "tres-petit discret" }, resumeTrade(t))),
   h("span", { class: "res " + r.classe }, r.texte));

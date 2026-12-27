@@ -54,6 +54,12 @@ Non essayé sur un iPhone.
 
 Sans hébergement : ouvrir le lien de la page publiée dans les artefacts avec Safari, puis Partager et « Sur l'écran d'accueil » avec le réglage app web coupé. On obtient un raccourci vers cette page, qui s'ouvre dans Safari avec le compte Claude ; ce n'est pas une app autonome et l'icône n'est pas celle du projet.
 
+## Nom et icône : Wikitrade
+
+- Le nom affiché (page, onglet, écran d'accueil) est **Wikitrade**. L'adresse de la page, elle, reprend le nom du dépôt GitHub : `appli-trading-ia`. Pour qu'elle change aussi, renommez le dépôt (Réglages, Général, « Repository name »). L'ancienne adresse ne redirige pas : le raccourci de l'iPhone devra être refait et la mise en ligne relancée.
+- iOS garde l'icône et le nom **au moment de l'ajout** à l'écran d'accueil. Pour voir le logo Wikitrade, supprimez l'ancien raccourci puis rajoutez la page (Partager, « Sur l'écran d'accueil »).
+- Les copies gardées pour le mode sans réseau se renouvellent d'elles-mêmes : le cache s'appelle `wikitrade-v1` et l'ancien est effacé à l'ouverture suivante.
+
 ## Limites
 
 - **Un instantané figé.** Les données sont celles de la simulation, arrêtée au 17 décembre 2026 ; rien ne se met à jour tout seul. Pour changer le contenu : relancer la simulation, relancer l'outil, déposer de nouveau le zip.

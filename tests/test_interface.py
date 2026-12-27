@@ -40,7 +40,7 @@ def test_la_page_artefact_est_un_fragment_avec_ses_donnees_a_cote(tmp_path):
     import construire_page
     page, taille = construire_page.construire_artefact(RACINE / "web" / "donnees" / "instantane.json", tmp_path / "artefact")
     html = page.read_text(encoding="utf-8")
-    assert html.startswith("<title>Appli Trading IA</title>") and "<!doctype" not in html.lower() and "<html" not in html and "<body" not in html
+    assert html.startswith("<title>Wikitrade</title>") and "<!doctype" not in html.lower() and "<html" not in html and "<body" not in html
     assert 'name="claude:viewport-fit-sides"' in html and 'name="claude:search"' in html
     assert (tmp_path / "artefact" / "donnees" / "instantane.json").stat().st_size > 100_000 and taille < 400_000
 

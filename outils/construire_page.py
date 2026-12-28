@@ -52,7 +52,7 @@ META_RECHERCHE = (
     "Application de propositions de trades sur cryptomonnaies, présentée avec des données fictives. "
     "On y lit la proposition du jour (entrée, stop, niveau de preuve), les dix signaux qui la justifient, "
     "l'historique des propositions avec un bilan en R net de frais, et deux outils pour comprendre le risque. "
-    "Quatre onglets sur téléphone, trois colonnes sur grand écran, thèmes clair et sombre."
+    "Un accueil de bienvenue, puis cinq onglets sur téléphone et trois colonnes sur grand écran, en thèmes clair et sombre."
 )
 
 

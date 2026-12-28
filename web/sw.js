@@ -1,9 +1,9 @@
 /* Service worker : garde l'interface (et le dernier instantané) pour qu'elle s'ouvre sans réseau.
    Réseau d'abord, copie en cache en secours : une mise à jour s'affiche dès que le serveur répond.
    Les alertes poussées (si le serveur sait les envoyer) arrivent ici : texte neutre, rien d'autre. */
-const NOM = "wikitrade-v1";
+const NOM = "wikitrade-v2";
 const FICHIERS = ["./", "index.html", "app.css", "manifest.webmanifest", "icones/icone-192.png", "icones/icone-512.png",
-  "js/commun.js", "js/donnees.js", "js/etat.js", "js/direct.js", "js/graphique.js", "js/signaux_ui.js", "js/detail.js", "js/aujourdhui.js",
+  "js/commun.js", "js/donnees.js", "js/etat.js", "js/direct.js", "js/graphique.js", "js/signaux_ui.js", "js/detail.js", "js/aujourdhui.js", "js/accueil.js",
   "js/signaux.js", "js/historique.js", "js/apprendre.js", "js/feuilles.js", "js/app.js"];
 
 self.addEventListener("install", (e) => {

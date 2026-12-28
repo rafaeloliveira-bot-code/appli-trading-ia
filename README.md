@@ -13,7 +13,7 @@ Application qui **propose des trades crypto expliqués** à partir de signaux do
 - **Levier jamais proposé par défaut** : aucun champ prérempli, marge isolée, plafond min(2×, 1/(3·stop + 0,5 %)), au comptant au-delà de deux semaines, coût du financement déduit.
 - **Journal en ajout seul** : chaque proposition est enregistrée à sa création avec la version de la règle ; rien n'est modifié ni effacé (déclencheurs SQLite + chaîne d'empreintes SHA-256, vérifiable). Les résultats sont en **R net de frais** ; les propositions expirées ne comptent ni en gain ni en perte ; le taux de réussite s'affiche toujours avec sa marge (Wilson 95 %) et la mention « trop peu de trades pour conclure » sous 100 trades.
 - **Frein automatique** : un déclencheur qui perd plus de 41 R sur 100 trades est suspendu.
-- **Quatre écrans** : Aujourd'hui, Signaux, Historique (propositions et bilan), Apprendre (simulateur de risque, rejeu d'une semaine). Un assistant explique les calculs ; il ne conseille pas (« Est-ce que je dois acheter ? » reçoit un refus). Six types de notifications, **tous coupés au départ**, autorisation du navigateur demandée seulement après un geste, heures calmes 22:00–08:00, aucune alerte de prix.
+- **Cinq écrans** : Accueil (bienvenue, résultat du dernier calcul, raccourcis, mode d'emploi), Aujourd'hui, Signaux, Historique (propositions et bilan), Apprendre (simulateur de risque, rejeu d'une semaine). Un assistant explique les calculs ; il ne conseille pas (« Est-ce que je dois acheter ? » reçoit un refus). Six types de notifications, **tous coupés au départ**, autorisation du navigateur demandée seulement après un geste, heures calmes 22:00–08:00, aucune alerte de prix.
 
 ## Démarrage rapide
 

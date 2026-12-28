@@ -2,7 +2,7 @@
 /* État de l'interface, réglages, suivis et boîte de réception.
    Tout est gardé dans localStorage (protégé) ; en mode serveur, suivis et réglages sont aussi envoyés à l'API (échec silencieux). */
 const ETAT = {
-  onglet: "today", jour: null, detail: null,
+  onglet: "home", jour: null, detail: null,
   histVue: "liste", histPeriode: "all", histFiltre: "tous", histPages: 1,
   sigActif: "BTC", sigFiltre: "tous", sigEcartes: false,
   appVue: "risque", risque: 0.25, marche: true, graine: 1, rejeu: 1,
@@ -136,7 +136,8 @@ function marquerLu(ids) {
 function contexteAssistant() {
   if (ETAT.detail) return { type: "proposal", id: ETAT.detail.id };
   if (ETAT.onglet === "history") return { type: "history", periode: ETAT.histPeriode === "tous" ? "all" : ETAT.histPeriode };
-  const j = App.jourParDate[ETAT.jour];
-  if (ETAT.onglet === "today" && j && j.propositions.length) return { type: "proposal", id: j.propositions[0] };
-  return { type: "today", jour: ETAT.jour };
+  const jour = ETAT.onglet === "home" ? App.D.meta.jour_courant : ETAT.jour; // l'Accueil parle toujours du dernier calcul
+  const j = App.jourParDate[jour];
+  if ((ETAT.onglet === "today" || ETAT.onglet === "home") && j && j.propositions.length) return { type: "proposal", id: j.propositions[0] };
+  return { type: "today", jour };
 }

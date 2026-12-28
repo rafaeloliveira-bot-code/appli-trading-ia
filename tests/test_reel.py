@@ -593,8 +593,12 @@ def test_avec_des_donnees_reelles_l_interface_ne_parle_plus_de_simulation(site_r
         assert page.evaluate("etiquetteDonnees()") == "Données réelles · règle non validée"
         assert page.locator("[data-cle=retard]").count() == 0
         corps = page.inner_text("body")
+        assert page.get_attribute('#onglets [data-onglet="home"]', "aria-current") == "page" and "Bienvenue sur Wikitrade" in corps  # l'Accueil s'ouvre d'abord
         assert f"Prix réels ({reel.SOURCE_MARCHE})" in corps
         sans_simulation(corps)
+        assert "Aucune proposition pour l'instant" not in corps, "le journal du rattrapage contient des propositions"
+        page.click('#onglets [data-onglet="today"]')
+        sans_simulation(page.inner_text("body"))
         page.select_option("#choix-jour", jours_trade[-1])
         page.wait_for_selector("button[data-id]")
         sans_simulation(page.inner_text("body"))

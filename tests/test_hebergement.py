@@ -169,7 +169,7 @@ def test_le_site_s_ouvre_comme_chez_un_hebergeur(site, prefixe):
         assert manifeste["display"] == "standalone" and manifeste["name"] == "Wikitrade"
         for src in [i["src"] for i in manifeste["icons"]] + ["icones/apple-touch-icon.png"]:
             assert page.evaluate("(u) => fetch(new URL(u, document.baseURI)).then(r => r.status)", src) == 200, src
-        assert page.eval_on_selector_all("#onglets [data-onglet]", "els => els.length") == 4
+        assert page.eval_on_selector_all("#onglets [data-onglet]", "els => els.length") == 5
         assert not erreurs, erreurs
         # après le contrôle des erreurs : ce 404 voulu est lui-même signalé par le navigateur dans la console
         assert page.evaluate("fetch('_headers').then(r => r.status)") == 404, "le fichier de configuration ne doit pas être servi"

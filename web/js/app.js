@@ -1,7 +1,7 @@
 "use strict";
 /* Démarrage : charge l'instantané, construit la navigation et gère les trois mises en page
-   (< 600 px : quatre onglets en bas ; 600–1 024 px : liste + détail ; > 1 024 px : liste + détail + assistant). */
-const ONGLETS = [["today", "Aujourd'hui"], ["signals", "Signaux"], ["history", "Historique"], ["learn", "Apprendre"]];
+   (< 600 px : cinq onglets en bas ; 600–1 024 px : liste + détail ; > 1 024 px : liste + détail + assistant). */
+const ONGLETS = [["home", "Accueil"], ["today", "Aujourd'hui"], ["signals", "Signaux"], ["history", "Historique"], ["learn", "Apprendre"]];
 
 App.aller = function (onglet) {
   ETAT.onglet = onglet;

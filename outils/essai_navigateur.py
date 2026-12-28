@@ -1,4 +1,4 @@
-"""Essai de l'interface dans un vrai navigateur (Chromium via Playwright) : parcourt les quatre écrans, le détail, l'assistant,
+"""Essai de l'interface dans un vrai navigateur (Chromium via Playwright) : parcourt les cinq écrans (Accueil, Aujourd'hui, Signaux, Historique, Apprendre), le détail, l'assistant,
 les notifications, les trois mises en page, le thème sombre, et vérifie l'absence d'erreur JavaScript et de défilement horizontal.
 
     python outils/essai_navigateur.py                                  # sur dist/application.html (python outils/construire_page.py d'abord)
@@ -84,14 +84,55 @@ def executer():
 
         print("== téléphone 390×844, clair ==")
         ctx, page, err = ouvrir(b, 390, 844)
-        essai("4 onglets", lambda: page.locator("#onglets [data-onglet]").count() == 4)
+        print("-- Accueil")
+        essai("5 onglets", lambda: page.locator("#onglets [data-onglet]").count() == 5)
+        essai("s'ouvre sur l'Accueil", lambda: page.get_attribute('#onglets [data-onglet="home"]', "aria-current") == "page"
+              and "Bienvenue sur Wikitrade" in page.inner_text("#principal"))
         essai("sous-titre", lambda: page.inner_text("#sous-titre"))
-        essai("pas de débord horizontal (Aujourd'hui)", lambda: debord(page) <= 0)
+        essai("Accueil : pas de débord horizontal", lambda: debord(page) <= 0)
         essai("permission non demandée au chargement", lambda: page.evaluate("window.__perm") == 0)
+        essai("jour sans trade : titre et bouton du bloc bleu", lambda: page.inner_text(".hero h2") == "Aucun trade aujourd'hui" and page.inner_text(".hero .bouton") == "Voir pourquoi")
+        essai("régime du marché sous le bloc bleu", lambda: page.locator("[data-cle=regime]").count() == 1)
+        essai("cinq raccourcis et trois étapes", lambda: (page.locator(".ligne-menu").count(), page.locator(".pas > li").count()) == (5, 3))
+        essai("à jour : pas d'avis de retard", lambda: not page.locator("[data-cle=retard]").count())
+        photo(page, "tel_accueil_clair.png", pleine=True)
+        essai("bouton du bloc bleu → Aujourd'hui", lambda: (page.click("[data-cle=accueil-jour]"), page.wait_for_timeout(120),
+              page.get_attribute('#onglets [data-onglet="today"]', "aria-current") == "page")[-1])
+        for cle, ecran in (("menu-signaux", "signals"), ("menu-historique", "history"), ("menu-apprendre", "learn")):
+            onglet(page, "home")
+            essai(f"raccourci « {ecran} »", lambda cle=cle, ecran=ecran: (page.click(f"[data-cle={cle}]"), page.wait_for_timeout(100),
+                  page.get_attribute(f'#onglets [data-onglet="{ecran}"]', "aria-current") == "page")[-1])
+        onglet(page, "home")
+        def alertes_depuis_l_accueil():
+            page.click("[data-cle=menu-alertes]")
+            page.wait_for_selector("[role=dialog]")
+            sur_reglages = page.get_by_role("tab", name="Réglages").get_attribute("aria-selected") == "true"
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(100)
+            return sur_reglages and page.evaluate("window.__perm") == 0  # ouvrir les réglages ne demande aucune autorisation
+
+        def assistant_depuis_l_accueil():
+            page.click("[data-cle=menu-ia]")
+            page.wait_for_selector("[role=dialog] input")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(100)
+            return page.locator("[role=dialog]").count() == 0
+
+        essai("raccourci « alertes » : réglages, aucune autorisation demandée", alertes_depuis_l_accueil)
+        essai("raccourci « Demander à l'IA » : assistant", assistant_depuis_l_accueil)
+        print("-- Aujourd'hui")
+        onglet(page, "today")
+        essai("pas de débord horizontal (Aujourd'hui)", lambda: debord(page) <= 0)
         essai("jour courant : carte « aucun trade »", lambda: page.inner_text("#principal")[:0] or "aucun" in page.inner_text("#principal").lower())
         essai("à jour : « aujourd'hui » et pas d'avis de retard", lambda: not page.locator("[data-cle=retard]").count() and "(aujourd'hui)" in page.inner_text("#principal"))
         photo(page, "tel_aujourdhui_clair.png")
         ctx_r, page_r, err_r = ouvrir(b, 390, 844, retard_jours=4)
+        essai("4 jours plus tard : l'Accueil affiche l'avis de retard", lambda: page_r.locator("[data-cle=retard]").count() == 1)
+        essai("4 jours plus tard : « au dernier calcul », jamais « aujourd'hui », sans régime", lambda: "au dernier calcul" in page_r.inner_text(".hero h2")
+              and "aujourd'hui" not in page_r.inner_text(".hero") and page_r.inner_text(".hero .bouton") == "Voir le dernier calcul" and not page_r.locator("[data-cle=regime]").count())
+        photo(page_r, "tel_accueil_retard_clair.png")
+        essai("4 jours plus tard : Accueil sans débord", lambda: debord(page_r) <= 0)
+        onglet(page_r, "today")
         essai("4 jours plus tard : avis de retard affiché", lambda: page_r.locator("[data-cle=retard]").count() == 1)
         essai("l'avis donne la date du jour, le dernier calcul, et dit que rien ne se met à jour", lambda: bool(re.search(
             r"Nous sommes le \d+ \S+\. La simulation s'est arrêtée au \d+ \S+ et ne se met pas à jour toute seule", page_r.inner_text("[data-cle=retard]"))))
@@ -175,14 +216,21 @@ def executer():
 
         print("== petit téléphone 360×740 ==")
         ctx, page, err = ouvrir(b, 360, 740)
-        for n in ("today", "signals", "history", "learn"):
+        for n in ("home", "today", "signals", "history", "learn"):
             onglet(page, n)
             essai(f"pas de débord ({n})", lambda: debord(page) <= 0)
+        essai("onglets : chaque étiquette tient dans sa cellule", lambda: page.evaluate("""() => [...document.querySelectorAll('#onglets .onglet')].every((b) => {
+            const s = b.querySelector('span'), r = document.createRange(); r.selectNodeContents(s);
+            return r.getBoundingClientRect().width <= b.getBoundingClientRect().width + 0.5; })"""))
         ctx.close()
 
         print("== téléphone sombre ==")
         ctx, page, err = ouvrir(b, 390, 844, "dark")
         essai("fond sombre", lambda: page.evaluate("getComputedStyle(document.body).backgroundColor"))
+        essai("Accueil sombre : bloc bleu = couleur de bouton sombre, texte blanc", lambda: page.evaluate(
+            "(() => { const c = getComputedStyle(document.querySelector('.hero')); return c.backgroundColor + '|' + c.color; })()") == "rgb(47, 102, 242)|rgb(255, 255, 255)")
+        photo(page, "tel_accueil_sombre.png", pleine=True)
+        onglet(page, "today")
         page.click("[data-cle=sc-trade]"); page.wait_for_timeout(100)
         photo(page, "tel_jour_trade_sombre.png")
         page.get_by_role("button", name="Voir pourquoi").first.click(); page.wait_for_timeout(900)
@@ -192,6 +240,9 @@ def executer():
 
         print("== tablette 820×1180 ==")
         ctx, page, err = ouvrir(b, 820, 1180)
+        essai("Accueil : colonne seule, sans débord", lambda: page.evaluate("document.getElementById('corps').dataset.detail") == "non" and debord(page) <= 0)
+        photo(page, "tablette_accueil_clair.png")
+        onglet(page, "today")
         essai("liste + détail", lambda: page.evaluate("document.getElementById('corps').dataset.detail") == "oui")
         page.click("[data-cle=sc-trade]"); page.wait_for_timeout(300)
         essai("détail d'office visible", lambda: not page.locator("#detail").is_hidden() and page.locator("#detail svg.graphique").count() >= 1)
@@ -202,7 +253,10 @@ def executer():
 
         print("== bureau 1440×900 ==")
         ctx, page, err = ouvrir(b, 1440, 900)
-        essai("trois colonnes", lambda: (page.evaluate("document.getElementById('corps').dataset.assistant"), page.evaluate("document.getElementById('corps').dataset.detail")))
+        essai("Accueil + assistant : deux colonnes", lambda: (page.evaluate("document.getElementById('corps').dataset.assistant"), page.evaluate("document.getElementById('corps').dataset.detail")) == ("oui", "non"))
+        essai("assistant de l'Accueil : il parle du dernier calcul", lambda: "Sur : le calcul du" in page.inner_text("#assistant-colonne"))
+        photo(page, "bureau_accueil_clair.png")
+        onglet(page, "today")
         page.click("[data-cle=sc-trade]"); page.wait_for_timeout(400)
         essai("assistant visible en colonne", lambda: page.locator("#assistant-colonne .assistant").count() == 1 and page.locator("#assistant-colonne").is_visible())
         essai("question prête dans la colonne", lambda: (page.locator("#assistant-colonne .question-prete").first.click(), page.wait_for_timeout(100), page.locator("#assistant-colonne .bulle-ia").count())[-1])

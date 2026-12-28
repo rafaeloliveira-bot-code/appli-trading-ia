@@ -97,11 +97,12 @@ Aucun appel réseau : l'assistant fonctionne avec l'instantané seul. (`POST /ap
 - **À ne pas ajouter** : alertes de prix fréquentes, points, tirages, classements d'utilisateurs, montant ou levier préremplis, objectifs de gain, compte à rebours pressant, couleurs rouge/vert pour gain/perte.
 - Graphique : zones « gain » (au-dessus de l'entrée), « perte possible » (entre l'entrée et le stop), « sous le stop » (trade fini) ; **bleu et orange, jamais rouge et vert** ; entrée en trait plein, stop en pointillé, pas d'objectif ; bougie creuse = jour de hausse, pleine = jour de baisse. Texte ≥ 4,5:1 de contraste, traits ≥ 3:1, couleur jamais seule (forme, texte ou motif en plus).
 - Prix « en direct » : **simulé** (dit comme tel), au plus 1 mise à jour par seconde, bouton Pause/Reprendre, ni clignotement ni son, arrêté quand la page est cachée ; il ne change jamais l'entrée ni le stop.
-- Mise en page : < 600 px : 4 onglets en bas ; 600–1 024 px : liste + détail ; > 1 024 px : liste + détail + assistant à droite.
+- Mise en page : < 600 px : 5 onglets en bas (Accueil d'abord) ; 600–1 024 px : liste + détail ; > 1 024 px : liste + détail + assistant à droite.
 
-## 4. Les quatre écrans
+## 4. Les cinq écrans
 
 La maquette de référence (jetons, textes, structure) : `/tmp/claude-0/-home-claude/442dd8d6-d36b-5232-a17c-5e3e1e931bcb/scratchpad/maquette/project/Main.dc.html`.
+**Accueil** (écran d'ouverture : bienvenue, résultat du dernier calcul, résumé des propositions du jour, raccourcis vers les autres écrans, mode d'emploi en trois étapes, ce que l'application ne fait pas ; il ne lit que `meta`, `jours`, `trades`, `catalogue` et `actifs`) ;
 **Aujourd'hui** (bandeau de régime, trade du jour ou « Aucun trade aujourd'hui », ligne grise des expirées, invitation aux notifications) → **Détail** (prix, graphique, « Et si le prix allait à… », ce qui soutient / contredit, instrument, suivre, assistant) ;
 **Signaux** (10 signaux, filtres, cartes dépliables, signaux écartés, choix de l'actif parmi 20) ; **Historique** (propositions / bilan, périodes, filtres, lignes dépliables avec graphique, courbe, barres de santé) ; **Apprendre** (« Simuler le risque » et « Rejouer une semaine »).
 Feuilles : **assistant IA** et **notifications** (reçues / réglages).

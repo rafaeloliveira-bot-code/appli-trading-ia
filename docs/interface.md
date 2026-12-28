@@ -35,19 +35,42 @@ Le vocabulaire suit `meta.donnees` (`estFictif()` dans `donnees.js`) :
 | `graphique.js` | graphique d'un trade (zones, entrée en trait plein, stop en pointillé, bougies creuses = jour en hausse) et courbe du bilan |
 | `signaux_ui.js` | carte d'un signal, barre de décompte |
 | `detail.js` | détail d'une proposition : « Et si ? », signaux pour/contre, instrument, résultat, suivi |
-| `aujourdhui.js`, `signaux.js`, `historique.js`, `apprendre.js` | les quatre écrans |
+| `accueil.js` | l'écran d'ouverture : bienvenue, état du dernier calcul, raccourcis, mode d'emploi (voir « Accueil » ci-dessous) |
+| `aujourdhui.js`, `signaux.js`, `historique.js`, `apprendre.js` | les quatre autres écrans |
 | `feuilles.js` | feuilles modales (assistant, notifications) et colonne de l'assistant |
 | `app.js` | navigation, mises en page, démarrage |
 
+## Accueil
+
+L'application s'ouvre sur l'onglet **Accueil** (`ETAT.onglet` vaut `"home"` au départ). Il ne calcule rien : tout vient de l'instantané déjà chargé, avec les textes de l'écran « Aujourd'hui ».
+
+De haut en bas :
+
+1. **Avis de retard**, seulement si la date réelle a dépassé le dernier calcul (même carte et même règle que « Aujourd'hui »).
+2. **Bloc bleu** : « Bienvenue sur Wikitrade », puis en grand « Aucun trade aujourd'hui » ou « N propositions aujourd'hui », une phrase d'explication, la ligne « Calcul du … à 09:00 » et un bouton (« Voir pourquoi », « Voir le détail du jour » ou, en retard, « Voir le dernier calcul ») qui ouvre « Aujourd'hui » sur le dernier calcul.
+3. **Régime du marché** (même bloc dépliable que sur « Aujourd'hui »), puis **un résumé par proposition du jour** : actif, niveau de preuve, entrée, stop, état. « Voir pourquoi » ouvre le détail de *cette* proposition.
+4. **Explorer** : un raccourci par écran (Signaux, Historique, Apprendre) et deux outils sans onglet, les **alertes** (ouvre les réglages, n'active rien) et **Demander à l'IA**.
+5. **Comment ça marche** : trois étapes numérotées (la numérotation est justifiée : c'est une suite).
+6. **Ce que l'application ne fait pas** : aucun ordre, aucun conseil personnel, aucune promesse. Puis la note sur la nature des données, en petit.
+
+Règles :
+
+- L'Accueil parle **toujours du dernier calcul** (`meta.jour_courant`), quel que soit le jour choisi dans la démonstration de « Aujourd'hui ». Le bouton du bloc bleu remet ce jour avant de changer d'écran.
+- **En retard**, rien n'est présenté comme étant du jour : « au dernier calcul » remplace « aujourd'hui », et le régime et les résumés de propositions disparaissent (ils restent sur « Aujourd'hui », sous l'avis).
+- Aucune statistique de performance sur l'Accueil : elles restent dans « Historique ».
+- Après un changement d'écran depuis un bouton de la page, le focus passe au contenu (`#principal`).
+- Les textes écrits dans `accueil.js` passent par `typo()` : espace insécable avant « : ; ! ? » et dans les guillemets.
+- Sur grand écran, pas de colonne de détail sur l'Accueil ; l'assistant (à partir de 1 024 px) parle du dernier calcul, ou de la première proposition du jour s'il y en a une.
+
 ## Mises en page
 
-- **< 600 px** : quatre onglets en bas ; le détail d'une proposition recouvre l'écran (le reste est `inert`).
+- **< 600 px** : cinq onglets en bas (Accueil, Aujourd'hui, Signaux, Historique, Apprendre) ; le détail d'une proposition recouvre l'écran (le reste est `inert`).
 - **600–1 024 px** : liste et détail côte à côte.
 - **> 1 024 px** : liste, détail et assistant.
 
 ## Couleurs et accessibilité
 
-- Jetons de couleur définis sur `:root` (clair), redéfinis pour le sombre sous `@media (prefers-color-scheme: dark)` (gardé par `:root:not([data-theme="light"])`) **et** sous `:root[data-theme="dark"]`. `outils/contrastes.py` (et `tests/test_contrastes.py`) vérifie 44 paires dans les trois cas (132 contrôles) : texte ≥ 4,5:1, traits et contours ≥ 3:1.
+- Jetons de couleur définis sur `:root` (clair), redéfinis pour le sombre sous `@media (prefers-color-scheme: dark)` (gardé par `:root:not([data-theme="light"])`) **et** sous `:root[data-theme="dark"]`. `outils/contrastes.py` (et `tests/test_contrastes.py`) vérifie 45 paires dans les trois cas (135 contrôles) : texte ≥ 4,5:1, traits et contours ≥ 3:1.
 - Zones du graphique en **bleu et orange**, jamais rouge/vert ; la couleur n'est jamais le seul indice (hachures « sous le stop », libellés, légende).
 - Cibles tactiles d'au moins 44 px, focus visible, `prefers-reduced-motion` respecté, `role="meter"` sur les jauges, pas de `aria-live` sur le prix en direct.
 - Gouttières de 16 px au moins, zones sûres des téléphones (`env(safe-area-inset-*)`), aucun défilement horizontal de 360 à 1 440 px (contrôlé).

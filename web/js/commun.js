@@ -37,6 +37,7 @@ function nouvelId(prefixe) { compteurId += 1; return prefixe + compteurId; }
 
 /* ---------- icônes (tracés simples, héritent de la couleur du texte) ---------- */
 const ICONES = {
+  home: "M3 11.5L12 4l9 7.5M5.5 10v10h13V10M10 20v-5.5h4V20",
   today: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   signals: "M5 20V10M12 20V4M19 20v-7",
   history: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
@@ -45,6 +46,7 @@ const ICONES = {
   chat: "M4 5h16v11H9l-5 4V5z",
   fermer: "M6 6l12 12M18 6L6 18",
   retour: "M15 5l-7 7 7 7",
+  suite: "M9 5l7 7-7 7",
   bas: "M6 9l6 6 6-6",
 };
 function icone(nom, taille = 22) {

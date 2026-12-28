@@ -74,7 +74,7 @@ function blocRaccourcis() {
     h("h2", { id: "titre-explorer" }, "Explorer"),
     h("div", { class: "menu" },
       ligneMenu("signals", "Signaux", `${pluriel(nbSignaux, "signal", "signaux")}, crypto par crypto`, () => allerDepuisAccueil("signals"), "menu-signaux"),
-      ligneMenu("history", "Historique", nbPropositions ? `${pluriel(nbPropositions, "proposition", "propositions")} et leur bilan` : "Aucune proposition pour l'instant",
+      ligneMenu("history", "Historique", nbPropositions ? `${pluriel(nbPropositions, "proposition", "propositions")} et ${nbPropositions > 1 ? "leur" : "son"} bilan` : "Aucune proposition pour l'instant",
         () => allerDepuisAccueil("history"), "menu-historique"),
       ligneMenu("learn", "Apprendre", "Deux petits outils pour comprendre le risque", () => allerDepuisAccueil("learn"), "menu-apprendre"),
       ligneMenu("cloche", "Alertes", alerteActive() ? "Activées · toucher pour régler" : "Être prévenu d'une proposition", () => App.ouvrirNotifications("reglages"), "menu-alertes"),

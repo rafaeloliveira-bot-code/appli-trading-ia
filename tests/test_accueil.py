@@ -257,6 +257,10 @@ def test_les_raccourcis_menent_aux_bons_ecrans_sans_rien_activer(chromium, pages
 
 @navigateur_requis
 def test_journal_vide_et_alertes_actives_se_lisent_sur_les_raccourcis(chromium, pages):
+    with Ouverture(chromium, pages["simulation"], pages["jour_simulation"]) as o:
+        assert "159 propositions et leur bilan" in o.page.inner_text("[data-cle=menu-historique]").replace("\u00a0", " ")
+        o.page.evaluate("(() => { App.listeTrades = App.listeTrades.slice(0, 1); App.rendre(); })()")
+        assert "1 proposition et son bilan" in o.page.inner_text("[data-cle=menu-historique]").replace("\u00a0", " "), "accord au singulier"
     with Ouverture(chromium, pages["vide"], pages["jour_simulation"]) as o:
         p = o.page
         assert "Aucune proposition pour l'instant" in p.inner_text("[data-cle=menu-historique]")

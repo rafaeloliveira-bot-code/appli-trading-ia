@@ -1,11 +1,11 @@
-Passage du 2026-12-29 à 08:20 UTC
+Passage du 2026-12-29 à 09:07 UTC
 
-1 nouveau(x) calcul(s) · 7 au total (dernier : 29/12/2026 09:00) · 0 proposition(s) · journal intact (7 lignes) · 42 heure(s) sans bougie remplacée(s) par un prix plat
+0 nouveau(x) calcul(s) · 7 au total (dernier : 29/12/2026 09:00) · 0 proposition(s) · journal intact (7 lignes) · 42 heure(s) sans bougie remplacée(s) par un prix plat
 heures sans bougie, par actif (les plus nombreuses) : ETC 4 · AVAX 3 · APT 3 · BTC 2 · ETH 2 · BNB 2 · SOL 2 · XRP 2 · ADA 2 · DOGE 2
 Signaux hors prix (jour clos 28/12/2026) :
-- sth (coût des détenteurs récents) : ok · 57 650 $ · valeur du 22/12/2026
-- mvrv (prix réalisé (MVRV)) : ok · 49 662 $ · valeur du 22/12/2026
-- losses (pertes réalisées) : ok · 7 jours de pertes 10.20 Md$ pour un seuil de 20.86 Md$ · 54% de l'offre en profit · valeurs du 28/12/2026 et du 28/12/2026
-- fund (funding et open interest) : ok · funding 3.1% par an · open interest à 60% de son maximum sur 365 jours
-- basis (basis) : ok · 3.8% par an · BTC-26MAR27
+- sth (coût des détenteurs récents) : ok · 57 650 $ · valeur du 22/12/2026 [repris du fichier, source non relue]
+- mvrv (prix réalisé (MVRV)) : ok · 49 662 $ · valeur du 22/12/2026 [repris du fichier, source non relue]
+- losses (pertes réalisées) : ok · 7 jours de pertes 10.20 Md$ pour un seuil de 20.86 Md$ · 54% de l'offre en profit · valeurs du 28/12/2026 et du 28/12/2026 [repris du fichier, source non relue]
+- fund (funding et open interest) : ok · funding 3.1% par an · open interest à 60% de son maximum sur 365 jours [repris du fichier, source non relue]
+- basis (basis) : ok · 3.8% par an · BTC-26MAR27 [repris du fichier, source non relue]
 instantané écrit : instantane.json

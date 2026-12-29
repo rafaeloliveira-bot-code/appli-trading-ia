@@ -1,9 +1,9 @@
-Mise en ligne du 2026-12-29 à 09:11 UTC
+Mise en ligne du 2026-12-29 à 12:41 UTC
 
 calcul : success
 étapes du calcul : calcul success, préparation success, envoi success
 page prête à publier : oui
 déploiement : success
 adresse : https://rafaeloliveira-bot-code.github.io/appli-trading-ia/
-page publiée : HTTP 200 · titre « Wikitrade » · instantané : mode direct, données reelles, dernier jour 2026-12-29, 7 jour(s) · scripts : 14/14 servis · écran d'accueil : oui
+page publiée : HTTP 200 · titre « Wikitrade » · instantané : mode direct, données reelles, dernier jour 2026-12-29, 7 jour(s) · scripts : 15/15 servis · écran d'accueil : oui · écran de bienvenue : oui · images de lancement : 2/2 servies
 GitHub Pages : source workflow, statut aucun, adresse https://rafaeloliveira-bot-code.github.io/appli-trading-ia/

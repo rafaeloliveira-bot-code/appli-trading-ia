@@ -11,6 +11,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/icone-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<link rel="apple-touch-startup-image" href="icones/lancement-390x844-clair.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+<link rel="apple-touch-startup-image" href="icones/lancement-390x844-sombre.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Wikitrade">
@@ -19,8 +21,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="app.css">
+<noscript><style>#bienvenue { display: none; }</style></noscript>
 </head>
 <body>
+<div id="bienvenue" aria-hidden="true">
+  <svg class="bienvenue-logo" viewBox="0 0 100 100" focusable="false">
+    <rect class="logo-fond" width="100" height="100" rx="24"/>
+    <path class="logo-trait" pathLength="100" d="M20 30L34 68L49 42L63 62L79 27"/>
+    <circle class="logo-point" cx="79" cy="27" r="8.2"/>
+  </svg>
+</div>
 <div id="chargement" role="status">Chargement…</div>
 <noscript><p class="erreur-page">Cette application a besoin de JavaScript.</p></noscript>
 <div id="app" hidden>
@@ -43,6 +53,7 @@
     <aside id="assistant-colonne" class="colonne-assistant" aria-label="Assistant IA"></aside>
   </div>
 </div>
+<script defer src="js/bienvenue.js"></script>
 <script defer src="js/commun.js"></script>
 <script defer src="js/donnees.js"></script>
 <script defer src="js/etat.js"></script>

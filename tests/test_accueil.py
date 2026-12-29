@@ -360,6 +360,7 @@ def test_le_robot_constate_que_la_page_publiee_sert_l_accueil(site_heberge):
         ligne = _controle_du_robot(base)
     assert "HTTP 200" in ligne and "titre « Wikitrade »" in ligne, ligne
     assert f"scripts : {len(scripts)}/{len(scripts)} servis" in ligne and "écran d'accueil : oui" in ligne, ligne
+    assert "écran de bienvenue : oui" in ligne and "images de lancement : 2/2 servies" in ligne, ligne
 
 
 def test_le_robot_signale_une_page_publiee_sans_accueil(site_heberge, tmp_path):
@@ -372,4 +373,21 @@ def test_le_robot_signale_une_page_publiee_sans_accueil(site_heberge, tmp_path):
     with Hebergeur(amputee) as base:
         ligne = _controle_du_robot(base)
     assert "HTTP 200" in ligne and "illisible" not in ligne, "un script manquant ne doit pas cacher le reste du compte rendu"
-    assert "écran d'accueil : non" in ligne and re.search(r"scripts : 13/14 servis", ligne), ligne
+    scripts = re.findall(r'<script defer src="(js/[^"]+)"', (site_heberge / "index.html").read_text(encoding="utf-8"))
+    assert "écran d'accueil : non" in ligne and f"scripts : {len(scripts) - 1}/{len(scripts)} servis" in ligne, ligne
+
+
+def test_le_robot_signale_une_page_publiee_sans_ecran_de_bienvenue_ni_images_de_lancement(site_heberge, tmp_path):
+    import shutil
+
+    from test_hebergement import Hebergeur
+    amputee = tmp_path / "site"
+    shutil.copytree(site_heberge, amputee)
+    (amputee / "icones" / "lancement-390x844-sombre.png").unlink()
+    index = (amputee / "index.html").read_text(encoding="utf-8")
+    assert 'id="bienvenue"' in index
+    (amputee / "index.html").write_text(index.replace('id="bienvenue"', 'id="autre"'), encoding="utf-8")
+    with Hebergeur(amputee) as base:
+        ligne = _controle_du_robot(base)
+    assert "HTTP 200" in ligne and "illisible" not in ligne, "un fichier manquant ne doit pas cacher le reste du compte rendu"
+    assert "écran de bienvenue : non" in ligne and "images de lancement : 1/2 servies" in ligne and "écran d'accueil : oui" in ligne, ligne

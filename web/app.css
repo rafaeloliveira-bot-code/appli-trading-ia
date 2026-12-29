@@ -77,6 +77,22 @@ ul, ol { padding: 0; list-style: none; }
 .logo-fond { fill: var(--marque); }
 .logo-trait { fill: none; stroke: var(--marque-trait); stroke-width: 9.5; stroke-linecap: round; stroke-linejoin: round; }
 .logo-point { fill: var(--marque-point); }
+
+/* ---------- écran de bienvenue : le logo seul, plein écran, au lancement ----------
+   Tout se joue ici : il s'efface seul (même sans JavaScript, même sans animations). js/bienvenue.js ne fait que le laisser passer d'un toucher.
+   Clair : fond bleu de la marque, « W » blanc (le carré du logo se fond dans le fond). Sombre : fond de l'application, le carré bleu ressort.
+   Hors animation, le logo est entièrement dessiné : c'est cet état que voit qui a demandé moins d'animations. */
+#bienvenue { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--marque); touch-action: none; overscroll-behavior: contain;
+  animation: bienvenue-sortie .35s ease 1.15s forwards; }
+.bienvenue-logo { display: block; width: clamp(96px, 30vmin, 136px); height: auto; aspect-ratio: 1; }
+#bienvenue .logo-trait { stroke-dasharray: 100; animation: bienvenue-trace .7s cubic-bezier(.3, .6, .3, 1) .1s both; }
+#bienvenue .logo-point { transform-box: fill-box; transform-origin: center; animation: bienvenue-point .45s cubic-bezier(.2, .9, .3, 1.3) .65s both; }
+@keyframes bienvenue-trace { from { opacity: 0; stroke-dashoffset: 100; } 2% { opacity: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes bienvenue-point { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes bienvenue-sortie { to { opacity: 0; visibility: hidden; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #bienvenue { background: var(--fond); } }
+:root[data-theme="dark"] #bienvenue { background: var(--fond); }
+@media (prefers-reduced-motion: reduce) { #bienvenue { animation: bienvenue-sortie .01s linear .9s forwards !important; } } /* l'écran reste, sans mouvement, puis disparaît d'un coup */
 .titres { flex: 1; min-width: 0; }
 .entete h1 { font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: -.02em; }
 .sous { font-size: 12px; line-height: 16px; color: var(--discret); }

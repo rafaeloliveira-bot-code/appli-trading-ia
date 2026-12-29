@@ -57,7 +57,7 @@ Sans hébergement : ouvrir le lien de la page publiée dans les artefacts avec S
 ## Nom et icône : Wikitrade
 
 - Le nom affiché (page, onglet, écran d'accueil) est **Wikitrade**. L'adresse de la page, elle, reprend le nom du dépôt GitHub : `appli-trading-ia`. Pour qu'elle change aussi, renommez le dépôt (Réglages, Général, « Repository name »). L'ancienne adresse ne redirige pas : le raccourci de l'iPhone devra être refait et la mise en ligne relancée.
-- iOS garde l'icône et le nom **au moment de l'ajout** à l'écran d'accueil. Pour voir le logo Wikitrade, supprimez l'ancien raccourci puis rajoutez la page (Partager, « Sur l'écran d'accueil »).
+- iOS garde l'icône, le nom et l'image de lancement **au moment de l'ajout** à l'écran d'accueil. Pour voir le logo Wikitrade et, s'il fonctionne, l'écran de lancement uni, supprimez l'ancien raccourci puis rajoutez la page (Partager, « Sur l'écran d'accueil »).
 - Les copies gardées pour le mode sans réseau se renouvellent d'elles-mêmes : le cache s'appelle `wikitrade-v1` et l'ancien est effacé à l'ouverture suivante.
 
 ## Limites

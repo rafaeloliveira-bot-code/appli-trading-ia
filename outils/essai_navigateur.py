@@ -78,9 +78,56 @@ def onglet(page, nom):
     page.wait_for_timeout(120)
 
 
+# Un Chromium piloté se déclare « webdriver » et l'écran de bienvenue s'écarte alors de lui-même (js/bienvenue.js) : toutes les autres sections
+# l'ignorent. Celle-ci le fait passer pour un navigateur ordinaire, comme chez une vraie personne.
+REEL = "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });"
+
+
+def bienvenue(b):
+    for theme, fond in (("light", "rgb(11, 84, 230)"), ("dark", "rgb(10, 12, 16)")):
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, color_scheme=theme, locale="fr-FR", timezone_id="Europe/Paris")
+        ctx.add_init_script(REEL)
+        page = ctx.new_page()
+        err = []
+        page.on("console", lambda m: err.append(f"console.{m.type}: {m.text[:200]}") if m.type == "error" and "fonts.g" not in m.text and "ERR_" not in m.text else None)
+        page.on("pageerror", lambda e: err.append(f"pageerror: {str(e)[:300]}"))
+        page.goto(PAGE)
+        page.evaluate("document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 1000; })")  # logo complet, avant la sortie
+        essai(f"bienvenue ({theme}) : plein écran, fond attendu, logo seul et sans texte", lambda fond=fond: page.evaluate(
+            """(fond) => { const e = document.getElementById('bienvenue'); const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+                 return r.width === innerWidth && r.height === innerHeight && cs.position === 'fixed' && cs.backgroundColor === fond
+                        && e.innerText.trim() === '' && e.querySelectorAll('svg').length === 1; }""", fond))
+        photo(page, f"tel_bienvenue_{theme}.png")
+        page.evaluate("document.getAnimations().forEach((a) => a.play())")
+        essai(f"bienvenue ({theme}) : elle s'efface seule, l'accueil est dessous", lambda: (page.wait_for_selector("#bienvenue", state="detached", timeout=6000),
+              "Bienvenue sur Wikitrade" in page.inner_text("#principal"))[-1])
+        essai(f"bienvenue ({theme}) : aucune erreur JS", lambda: (err or True) if not err else (print("      ", err[:6]) or False))
+        ctx.close()
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, locale="fr-FR", timezone_id="Europe/Paris")
+    ctx.add_init_script(REEL)
+    page = ctx.new_page()
+    page.goto(PAGE)
+    page.wait_for_selector("#app:not([hidden])", timeout=15000)
+    page.evaluate("document.getAnimations().forEach((a) => a.pause())")
+    essai("bienvenue : un toucher la fait passer, l'accueil reste affiché", lambda: (page.mouse.click(195, 300), page.wait_for_timeout(150),
+          page.locator("#bienvenue").count() == 0 and page.get_attribute('#onglets [data-onglet="home"]', "aria-current") == "page")[-1])
+    ctx.close()
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, locale="fr-FR", timezone_id="Europe/Paris", reduced_motion="reduce")
+    ctx.add_init_script(REEL)
+    page = ctx.new_page()
+    page.goto(PAGE)
+    essai("bienvenue, moins d'animations : logo entier dès le début, puis disparition", lambda: (
+        page.evaluate("getComputedStyle(document.querySelector('#bienvenue .logo-trait')).strokeDashoffset") == "0px",
+        page.wait_for_selector("#bienvenue", state="detached", timeout=5000))[0])
+    ctx.close()
+
+
 def executer():
     with sync_playwright() as p:
         b = p.chromium.launch()
+
+        print("== écran de bienvenue ==")
+        bienvenue(b)
 
         print("== téléphone 390×844, clair ==")
         ctx, page, err = ouvrir(b, 390, 844)

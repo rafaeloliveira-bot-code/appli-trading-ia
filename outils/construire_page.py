@@ -14,6 +14,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 WEB = RACINE / "web"
 MOTIF_SCRIPT = re.compile(r'<script defer src="(js/[^"]+)"></script>\n?')
+LIENS_LANCEMENT = re.compile(r'<link rel="apple-touch-startup-image"[^>]*>\n?')  # images de lancement de l'iPhone : inutiles dans une page unique
 LIENS_RELATIFS = (
     '<link rel="manifest" href="manifest.webmanifest">\n',
     '<link rel="icon" href="icones/icone-192.png" type="image/png">\n',
@@ -41,6 +42,7 @@ def construire(instantane: Path, sortie: Path) -> int:
     html = html.replace('<link rel="stylesheet" href="app.css">', "<style>\n" + css + "\n</style>")
     for lien in LIENS_RELATIFS:
         html = html.replace(lien, "")
+    html = LIENS_LANCEMENT.sub("", html)
     bloc = ('<script type="application/json" id="donnees-instantane">' + donnees + "</script>\n<script>\n" + js + "\n</script>\n")
     html = html.replace("</body>", bloc + "</body>")
     sortie.parent.mkdir(parents=True, exist_ok=True)
@@ -52,7 +54,7 @@ META_RECHERCHE = (
     "Application de propositions de trades sur cryptomonnaies, présentée avec des données fictives. "
     "On y lit la proposition du jour (entrée, stop, niveau de preuve), les dix signaux qui la justifient, "
     "l'historique des propositions avec un bilan en R net de frais, et deux outils pour comprendre le risque. "
-    "Un accueil de bienvenue, puis cinq onglets sur téléphone et trois colonnes sur grand écran, en thèmes clair et sombre."
+    "Un écran de bienvenue avec le seul logo, puis cinq onglets (l'accueil d'abord) sur téléphone et trois colonnes sur grand écran, en thèmes clair et sombre."
 )
 
 

@@ -28,6 +28,7 @@ Le vocabulaire suit `meta.donnees` (`estFictif()` dans `donnees.js`) :
 
 | Fichier | Rôle |
 |---|---|
+| `bienvenue.js` | l'écran de bienvenue (le logo seul) : le laisse passer d'un toucher, le retire de la page une fois fini ; chargé en premier, ne dépend d'aucun autre script (voir « Écran de bienvenue » ci-dessous) |
 | `commun.js` | fabriques DOM, icônes, formats français (prix, R, pourcentages), stockage local, générateur `mulberry32` |
 | `donnees.js` | chargement et accès à l'instantané |
 | `etat.js` | état de l'écran, suivis, alertes (la permission du navigateur n'est demandée que dans `reglerAlerte`, après un clic), boîte de réception |
@@ -39,6 +40,22 @@ Le vocabulaire suit `meta.donnees` (`estFictif()` dans `donnees.js`) :
 | `aujourdhui.js`, `signaux.js`, `historique.js`, `apprendre.js` | les quatre autres écrans |
 | `feuilles.js` | feuilles modales (assistant, notifications) et colonne de l'assistant |
 | `app.js` | navigation, mises en page, démarrage |
+
+`bienvenue.js` passe en premier : il n'a besoin de personne.
+
+## Écran de bienvenue
+
+Au lancement, avant tout le reste, un écran plein écran montre **le logo seul** : pas de texte, pas de bouton. Le « W » se trace en 0,7 s, le point orange apparaît sur le dernier sommet, puis l'écran s'estompe. Il dure 1,5 s au total, puis l'onglet Accueil est là.
+
+- **Où** : le bloc `<div id="bienvenue" aria-hidden="true">` ouvre le `<body>` de `web/index.html` (même dessin que le logo de l'en-tête : un test vérifie que les points, le rayon du point et les coins concordent avec `outils/icones.py`). Le style et les animations sont dans `web/app.css` (« écran de bienvenue »), au-dessus de tout (`z-index: 100`, le plus haut de la feuille).
+- **Clair** : fond bleu de la marque, « W » blanc (le carré du logo se fond dans le fond). **Sombre** : fond de l'application, le carré bleu ressort.
+- **Il s'efface tout seul, par le CSS** : même si `js/bienvenue.js` ne se charge pas, même sans JavaScript (une règle `<noscript>` le masque d'emblée pour que le message « besoin de JavaScript » reste lisible), même avec « réduire les animations ». Il ne peut donc jamais bloquer l'application.
+- **Moins d'animations** : le logo est entier dès le premier instant (c'est l'état de base, l'animation ne fait que le tracer), reste 0,9 s sans mouvement, puis disparaît d'un coup. La règle générale `animation: none` de la feuille n'y change rien : une règle plus précise garde la disparition.
+- **`js/bienvenue.js`** : un toucher (au `click`, pour que le geste ne tombe pas sur le bouton dessous) ou la touche Échap le fait passer ; il est retiré de la page à la fin de l'animation, ou au plus tard 3,5 s après son chargement. Il ne dépend d'aucun autre script.
+- **Navigateur piloté** : si `navigator.webdriver` est vrai (tests, contrôles automatiques), l'écran est retiré dès le chargement : rien à attendre. Les essais qui veulent le voir font répondre « non » à `navigator.webdriver`.
+- Il ne revient pas quand on change d'onglet : la page ne se recharge pas. Il est dans la copie hors réseau (`sw.js`) comme les autres scripts.
+
+**Images de lancement de l'iPhone** (`web/icones/lancement-390x844-clair.png` et `-sombre.png`). Avant que la page ne s'affiche, iOS montre une image de lancement ; sans elle, c'est un écran blanc. Ces deux images sont unies (bleu de la marque, fond sombre de l'application), sans logo, car le logo se dessine ensuite dans la page. iOS veut une image exactement à la taille de l'écran : elles couvrent l'iPhone 12, 13 et 14 (390 × 844 points, ×3). Pour un autre modèle, ajouter sa taille à `LANCEMENTS` dans `outils/icones.py`, lancer `python outils/icones.py`, puis copier les deux lignes `apple-touch-startup-image` de `web/index.html` avec les nouvelles dimensions. iOS lit ces images **à l'ajout à l'écran d'accueil** : pour les voir, supprimer le raccourci et le rajouter. Pas vérifié sur un vrai iPhone : l'effet dépend d'iOS (rapports contradictoires selon les versions, et un écran blanc bref au démarrage à froid est un défaut connu de WebKit, même avec ces images).
 
 ## Accueil
 

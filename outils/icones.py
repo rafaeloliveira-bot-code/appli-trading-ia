@@ -1,4 +1,4 @@
-"""Dessine les icônes de Wikitrade (PNG 192, 512, « maskable » et 180 pour l'écran d'accueil de l'iPhone) avec Pillow.
+"""Dessine les icônes de Wikitrade (PNG 192, 512, « maskable » et 180 pour l'écran d'accueil de l'iPhone) et les images de lancement de l'iPhone, avec Pillow.
 
 Le logo est un « W » tracé comme une courbe de prix (creux de plus en plus hauts, dernier sommet le plus haut) avec un point orange
 sur le dernier prix, blanc sur bleu. Dessin original : il ne reprend aucune marque existante.
@@ -20,6 +20,13 @@ POINTS = [(20, 30), (34, 68), (49, 42), (63, 62), (79, 27)]
 LARGEUR_TRAIT = 9.5
 RAYON_POINT = 8.2
 RAYON_COINS = 24  # coins arrondis du carré, en unités
+
+# Images de lancement de l'iPhone : l'écran que le système montre avant que la page ne s'affiche. Fond uni et sans logo, car le logo se dessine
+# ensuite dans la page (écran de bienvenue) : l'une pour le thème clair (bleu de la marque), l'autre pour le sombre (fond de l'application).
+# Le système veut une image exactement à la taille de l'écran : une par modèle, ici l'iPhone 12, 13 et 14. Un autre modèle s'ajoute dans cette liste
+# (largeur et hauteur en points, densité de pixels), puis dans `web/index.html`.
+FOND_SOMBRE = (10, 12, 16)  # le --fond du thème sombre (web/app.css)
+LANCEMENTS = [(390, 844, 3)]
 
 
 def chemin_svg() -> str:
@@ -53,6 +60,11 @@ def dessiner(taille: int, plein: bool) -> Image.Image:
     return img.resize((taille, taille), Image.LANCZOS)
 
 
+def lancement(largeur: int, hauteur: int, densite: int, sombre: bool) -> Image.Image:
+    """Image de lancement : un fond uni, sans transparence (le système remplit de noir ce qui est transparent)."""
+    return Image.new("RGB", (largeur * densite, hauteur * densite), FOND_SOMBRE if sombre else BLEU[:3])
+
+
 def main() -> int:
     SORTIE.mkdir(parents=True, exist_ok=True)
     for taille in (192, 512):
@@ -60,6 +72,10 @@ def main() -> int:
     dessiner(512, True).save(SORTIE / "icone-maskable-512.png")
     # iPhone : carré plein et sans transparence (iOS arrondit les coins lui-même et remplit de noir ce qui est transparent)
     dessiner(180, True).convert("RGB").save(SORTIE / "apple-touch-icon.png")
+    for largeur, hauteur, densite in LANCEMENTS:
+        for sombre in (False, True):
+            nom = f"lancement-{largeur}x{hauteur}-{'sombre' if sombre else 'clair'}.png"
+            lancement(largeur, hauteur, densite, sombre).save(SORTIE / nom, optimize=True)
     print("icônes écrites dans", SORTIE)
     return 0
 

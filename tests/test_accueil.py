@@ -326,3 +326,50 @@ def test_sur_grand_ecran_l_assistant_de_l_accueil_parle_du_dernier_calcul(chromi
         assert o.page.evaluate("document.getElementById('corps').dataset.assistant") == "oui"
     with Ouverture(chromium, pages["deux"], JOUR_DEUX_PROPOSITIONS, 1440, 900) as o:
         assert "Sur : ADA · Achat" in o.page.inner_text("#assistant-colonne"), "un jour avec proposition : l'assistant explique la première"
+
+
+# ---------------------------------------------------------------- contrôle du robot sur la page publiée
+
+@pytest.fixture(scope="module")
+def site_heberge(tmp_path_factory):
+    import preparer_hebergement
+    dossier = tmp_path_factory.mktemp("hebergement_accueil") / "site"
+    preparer_hebergement.preparer(SIMULATION, dossier)
+    return dossier
+
+
+def _controle_du_robot(base: str) -> str:
+    """Exécute, tel quel, le script de l'étape « Vérifier la page publiée » du workflow quotidien contre `base`."""
+    import os
+    import subprocess
+
+    import yaml
+    flux = yaml.safe_load((RACINE / ".github" / "workflows" / "mise_a_jour.yml").read_text(encoding="utf-8"))
+    etape = next(e for j in flux["jobs"].values() for e in j["steps"] if e.get("name") == "Vérifier la page publiée")
+    code = re.search(r"<<'PY'[^\n]*\n(.*?)\nPY\s*$", etape["run"], re.S).group(1)
+    r = subprocess.run([sys.executable, "-I", "-c", code], env={**os.environ, "ADRESSE": base}, capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stderr[-600:]
+    return r.stdout.strip()
+
+
+def test_le_robot_constate_que_la_page_publiee_sert_l_accueil(site_heberge):
+    from test_hebergement import Hebergeur
+    scripts = re.findall(r'<script defer src="(js/[^"]+)"', (site_heberge / "index.html").read_text(encoding="utf-8"))
+    assert "js/accueil.js" in scripts
+    with Hebergeur(site_heberge) as base:
+        ligne = _controle_du_robot(base)
+    assert "HTTP 200" in ligne and "titre « Wikitrade »" in ligne, ligne
+    assert f"scripts : {len(scripts)}/{len(scripts)} servis" in ligne and "écran d'accueil : oui" in ligne, ligne
+
+
+def test_le_robot_signale_une_page_publiee_sans_accueil(site_heberge, tmp_path):
+    import shutil
+
+    from test_hebergement import Hebergeur
+    amputee = tmp_path / "site"
+    shutil.copytree(site_heberge, amputee)
+    (amputee / "js" / "accueil.js").unlink()
+    with Hebergeur(amputee) as base:
+        ligne = _controle_du_robot(base)
+    assert "HTTP 200" in ligne and "illisible" not in ligne, "un script manquant ne doit pas cacher le reste du compte rendu"
+    assert "écran d'accueil : non" in ligne and re.search(r"scripts : 13/14 servis", ligne), ligne

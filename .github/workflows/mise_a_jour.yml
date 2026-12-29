@@ -148,6 +148,17 @@ jobs:
                   meta = doc["meta"]
                   resultat = (f"HTTP {statut} · titre « {titre.group(1) if titre else '?'} » · instantané : mode {meta.get('mode')}, "
                               f"données {meta.get('donnees')}, dernier jour {doc['jours'][-1]['jour']}, {len(doc['jours'])} jour(s)")
+                  # chaque script de la page est-il servi, et l'écran d'accueil y est-il ?
+                  scripts = re.findall(r'<script defer src="(js/[^"]+)"', page)
+                  servis, accueil = 0, False
+                  for chemin in scripts:
+                      try:
+                          etat, contenu = lire(chemin)
+                      except Exception:
+                          continue  # un script absent compte comme non servi, sans cacher le reste du compte rendu
+                      servis += etat == 200
+                      accueil = accueil or "App.ecrans.home" in contenu
+                  resultat += f" · scripts : {servis}/{len(scripts)} servis · écran d'accueil : {'oui' if accueil else 'non'}"
                   break
               except Exception as erreur:
                   resultat = f"illisible ({type(erreur).__name__} : {str(erreur)[:120]})"

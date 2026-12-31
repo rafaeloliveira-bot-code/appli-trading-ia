@@ -1,34 +1,34 @@
 {
   "bilan": {
-    "basis": "ok · 3.8% par an · BTC-26MAR27",
-    "fund": "ok · funding 5.5% par an · open interest à 60% de son maximum sur 365 jours",
-    "losses": "ok · 7 jours de pertes 10.15 Md$ pour un seuil de 20.86 Md$ · 51% de l'offre en profit · valeurs du 29/12/2026 et du 29/12/2026",
-    "mvrv": "ok · 49 492 $ · valeur du 23/12/2026",
-    "sth": "ok · 57 237 $ · valeur du 23/12/2026"
+    "basis": "ok · 4.4% par an · BTC-26MAR27",
+    "fund": "ok · funding 3.6% par an · open interest à 60% de son maximum sur 365 jours",
+    "losses": "ok · 7 jours de pertes 5.88 Md$ pour un seuil de 20.86 Md$ · 55% de l'offre en profit · valeurs du 30/12/2026 et du 30/12/2026",
+    "mvrv": "ok · 49 463 $ · valeur du 24/12/2026",
+    "sth": "ok · 57 199 $ · valeur du 24/12/2026"
   },
-  "jour": "2026-12-29",
-  "lu_le": "2026-12-30T08:22Z",
+  "jour": "2026-12-30",
+  "lu_le": "2026-12-31T08:21Z",
   "sources": {
-    "basis_annualise": "Deribit, future BTC-26MAR27 à 86 jours (approximation des futures du CME)",
-    "funding_annualise": "OKX, BTC-USDT-SWAP, moyenne des 3 derniers versements (24 h), et Binance (archives publiques, BTCUSDT) : open interest du 29/12/2026, maximum sur 365 jours",
-    "open_interest": "OKX, BTC-USDT-SWAP, moyenne des 3 derniers versements (24 h), et Binance (archives publiques, BTCUSDT) : open interest du 29/12/2026, maximum sur 365 jours",
-    "open_interest_max": "OKX, BTC-USDT-SWAP, moyenne des 3 derniers versements (24 h), et Binance (archives publiques, BTCUSDT) : open interest du 29/12/2026, maximum sur 365 jours",
-    "part_offre_profit": "BGeometrics (bitcoin-data.com), pertes réalisées jusqu'au 29/12/2026 et seuil du 95e centile sur l'année précédente, offre en profit du 29/12/2026",
-    "pertes_realisees_7j": "BGeometrics (bitcoin-data.com), pertes réalisées jusqu'au 29/12/2026 et seuil du 95e centile sur l'année précédente, offre en profit du 29/12/2026",
-    "pertes_seuil": "BGeometrics (bitcoin-data.com), pertes réalisées jusqu'au 29/12/2026 et seuil du 95e centile sur l'année précédente, offre en profit du 29/12/2026",
-    "prix_realise": "BGeometrics (bitcoin-data.com), valeur du 23/12/2026 (6 jours avant le calcul)",
-    "sth_cout": "BGeometrics (bitcoin-data.com), valeur du 23/12/2026 (6 jours avant le calcul)"
+    "basis_annualise": "Deribit, future BTC-26MAR27 à 85 jours (approximation des futures du CME)",
+    "funding_annualise": "OKX, BTC-USDT-SWAP, moyenne des 3 derniers versements (24 h), et Binance (archives publiques, BTCUSDT) : open interest du 30/12/2026, maximum sur 365 jours",
+    "open_interest": "OKX, BTC-USDT-SWAP, moyenne des 3 derniers versements (24 h), et Binance (archives publiques, BTCUSDT) : open interest du 30/12/2026, maximum sur 365 jours",
+    "open_interest_max": "OKX, BTC-USDT-SWAP, moyenne des 3 derniers versements (24 h), et Binance (archives publiques, BTCUSDT) : open interest du 30/12/2026, maximum sur 365 jours",
+    "part_offre_profit": "BGeometrics (bitcoin-data.com), pertes réalisées jusqu'au 30/12/2026 et seuil du 95e centile sur l'année précédente, offre en profit du 30/12/2026",
+    "pertes_realisees_7j": "BGeometrics (bitcoin-data.com), pertes réalisées jusqu'au 30/12/2026 et seuil du 95e centile sur l'année précédente, offre en profit du 30/12/2026",
+    "pertes_seuil": "BGeometrics (bitcoin-data.com), pertes réalisées jusqu'au 30/12/2026 et seuil du 95e centile sur l'année précédente, offre en profit du 30/12/2026",
+    "prix_realise": "BGeometrics (bitcoin-data.com), valeur du 24/12/2026 (6 jours avant le calcul)",
+    "sth_cout": "BGeometrics (bitcoin-data.com), valeur du 24/12/2026 (6 jours avant le calcul)"
   },
   "valeurs": {
-    "basis_annualise": 0.03816563877234126,
-    "funding_annualise": 0.054547816103193994,
-    "open_interest": 5750758083.6342,
+    "basis_annualise": 0.04355421360891511,
+    "funding_annualise": 0.03638396481015951,
+    "open_interest": 5749132717.2951,
     "open_interest_max": 9632551243.623373,
-    "part_offre_profit": 0.5128753024274558,
-    "pertes_realisees_7j": 10149335075.060001,
+    "part_offre_profit": 0.5542185131131613,
+    "pertes_realisees_7j": 5880896559.97,
     "pertes_seuil": 20859723548.504025,
-    "prix_realise": 49492.44,
-    "sth_cout": 57236.62
+    "prix_realise": 49462.8,
+    "sth_cout": 57198.94
   },
   "version": 1
 }

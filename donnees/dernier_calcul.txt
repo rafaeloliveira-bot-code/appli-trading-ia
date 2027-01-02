@@ -1,11 +1,11 @@
-Passage du 2027-01-02 à 01:43 UTC
+Passage du 2027-01-02 à 08:05 UTC
 
-0 nouveau(x) calcul(s) · 10 au total (dernier : 01/01/2027 09:00) · 0 proposition(s) · journal intact (10 lignes) · 42 heure(s) sans bougie remplacée(s) par un prix plat
+1 nouveau(x) calcul(s) · 11 au total (dernier : 02/01/2027 09:00) · 0 proposition(s) · journal intact (11 lignes) · 42 heure(s) sans bougie remplacée(s) par un prix plat
 heures sans bougie, par actif (les plus nombreuses) : ETC 4 · AVAX 3 · APT 3 · BTC 2 · ETH 2 · BNB 2 · SOL 2 · XRP 2 · ADA 2 · DOGE 2
-Signaux hors prix (jour clos 31/12/2026) :
-- sth (coût des détenteurs récents) : ok · 57 201 $ · valeur du 25/12/2026 [repris du fichier, source non relue]
-- mvrv (prix réalisé (MVRV)) : ok · 49 458 $ · valeur du 25/12/2026 [repris du fichier, source non relue]
-- losses (pertes réalisées) : ok · 7 jours de pertes 5.54 Md$ pour un seuil de 20.86 Md$ · 55% de l'offre en profit · valeurs du 31/12/2026 et du 31/12/2026 [repris du fichier, source non relue]
-- fund (funding et open interest) : ok · funding 6.4% par an · open interest à 60% de son maximum sur 365 jours [repris du fichier, source non relue]
-- basis (basis) : ok · 4.3% par an · BTC-26MAR27 [repris du fichier, source non relue]
+Signaux hors prix (jour clos 01/01/2027) :
+- sth (coût des détenteurs récents) : ok · 57 176 $ · valeur du 26/12/2026
+- mvrv (prix réalisé (MVRV)) : ok · 49 453 $ · valeur du 26/12/2026
+- losses (pertes réalisées) : ok · 7 jours de pertes 5.45 Md$ pour un seuil de 20.86 Md$ · 48% de l'offre en profit · valeurs du 01/01/2027 et du 01/01/2027
+- fund (funding et open interest) : ok · funding 1.4% par an · open interest à 60% de son maximum sur 365 jours
+- basis (basis) : ok · 4.0% par an · BTC-26MAR27
 instantané écrit : instantane.json

@@ -142,3 +142,27 @@ def test_les_regles_de_levier_ne_remplissent_rien(instantane):
     assert len(instantane["levier_regles"]) == 5
     texte = json.dumps(instantane["levier_regles"], ensure_ascii=False).lower()
     assert "isolée" in texte or "isole" in texte
+
+
+def test_chaque_actif_donne_ses_variations_sur_24_heures_et_7_jours(instantane, simulation):
+    """Les variations se lisent comme le prix : clôture de la dernière bougie terminée, 24 h et 7 jours avant l'instant du calcul."""
+    import pandas as pd
+
+    marche = simulation.marche
+    instant = pd.Timestamp(simulation.journal.calculs[-1]["instant"])
+    p0, p24, p7 = marche.prix(instant), marche.prix(instant - pd.Timedelta(hours=24)), marche.prix(instant - pd.Timedelta(days=7))
+    assert len(instantane["actifs"]) == 20
+    for a in instantane["actifs"]:
+        c = marche.col(a["symbole"])
+        assert a["prix"] == pytest.approx(float(p0[c]), rel=1e-6)
+        assert a["var_24h"] == pytest.approx(float(p0[c] / p24[c] - 1), abs=1e-6), a["symbole"]
+        assert a["var_7j"] == pytest.approx(float(p0[c] / p7[c] - 1), abs=1e-6), a["symbole"]
+        assert -0.9 < a["var_24h"] < 5 and -0.9 < a["var_7j"] < 5, "une variation plausible, en fraction (0,02 = +2 %)"
+
+
+def test_la_variation_est_vide_plutot_que_fausse_quand_le_prix_de_depart_manque():
+    assert inst.variation(110.0, 100.0) == pytest.approx(0.10)
+    assert inst.variation(90.0, 100.0) == pytest.approx(-0.10)
+    for avant in (0.0, -1.0, float("nan"), float("inf")):
+        assert inst.variation(100.0, avant) is None
+    assert inst.variation(float("nan"), 100.0) is None

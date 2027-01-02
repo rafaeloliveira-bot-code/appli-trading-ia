@@ -597,11 +597,19 @@ def test_avec_des_donnees_reelles_l_interface_ne_parle_plus_de_simulation(site_r
         assert f"Prix réels ({reel.SOURCE_MARCHE})" in corps
         sans_simulation(corps)
         assert "Aucune proposition pour l'instant" not in corps, "le journal du rattrapage contient des propositions"
-        page.click('#onglets [data-onglet="today"]')
-        sans_simulation(page.inner_text("body"))
+        assert page.locator("[data-cle=marches-tout]").count() == 1, "l'aperçu des marchés est sur l'Accueil du dernier calcul"
+        sans_simulation(page.inner_text("#principal"))
+        page.click('#onglets [data-onglet="markets"]')
+        corps = page.inner_text("#principal")
+        assert page.locator(".ligne-marche").count() == len(doc["actifs"]) and "pas en direct" in corps and f"Prix réels ({reel.SOURCE_MARCHE})" in corps
+        sans_simulation(corps)
+        page.click('#onglets [data-onglet="history"]')
+        sans_simulation(page.inner_text("#principal"))
+        page.click('#onglets [data-onglet="home"]')
         page.select_option("#choix-jour", jours_trade[-1])
         page.wait_for_selector("button[data-id]")
         sans_simulation(page.inner_text("body"))
+        assert page.locator("[data-cle=marches-tout]").count() == 0, "pas de prix pour un jour passé : pas d'aperçu"
         assert page.locator(".direct").count() == 0, "aucune ligne « prix simulé » avec des prix réels"
         page.click("button[data-id]")
         page.wait_for_timeout(600)

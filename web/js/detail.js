@@ -145,14 +145,14 @@ const grandEcran = () => window.matchMedia("(min-width: 600px)").matches;
 
 App.rendreDetail = function () {
   const ct = document.getElementById("detail");
-  const avecDetail = ETAT.onglet === "today" || ETAT.onglet === "history";
+  const avecDetail = ETAT.onglet === "home" || ETAT.onglet === "history";
   ct.hidden = grandEcran() ? !avecDetail : !ETAT.detail;
   vider(ct);
   if (ct.hidden) return;
   const t = ETAT.detail ? App.trade(ETAT.detail.id) : null;
   if (!t) {
     const j = App.jourParDate[ETAT.jour];
-    const msg = ETAT.onglet === "today" && j && j.aucun_trade ? "Aucune proposition ce jour-là : rien à détailler." : "Choisissez une proposition pour voir son détail.";
+    const msg = ETAT.onglet === "home" && j && j.aucun_trade ? "Aucune proposition ce jour-là : rien à détailler." : "Choisissez une proposition pour voir son détail.";
     ct.append(h("div", { class: "carte detail-vide" }, h("p", {}, msg)));
     return;
   }

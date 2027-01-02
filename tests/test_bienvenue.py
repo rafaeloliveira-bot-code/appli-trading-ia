@@ -240,8 +240,8 @@ def test_il_s_efface_seul_puis_l_application_reste_utilisable(chromium, page_aut
         o.attendre_l_application()
         assert o.page.evaluate("window.__vuAuDebut") is True
         o.page.wait_for_selector("#bienvenue", state="detached", timeout=8000)
-        o.page.click('#onglets [data-onglet="today"]')
-        assert o.page.get_attribute('#onglets [data-onglet="today"]', "aria-current") == "page"
+        o.page.click('#onglets [data-onglet="markets"]')
+        assert o.page.get_attribute('#onglets [data-onglet="markets"]', "aria-current") == "page"
         o.page.click('#onglets [data-onglet="home"]')
         assert o.page.locator("#bienvenue").count() == 0, "il ne revient pas quand on change d'onglet"
         assert not o.erreurs, o.erreurs
@@ -270,10 +270,11 @@ def test_un_toucher_le_fait_passer_sans_toucher_ce_qui_est_dessous(chromium, pag
         o.page.evaluate("""window.__clics = []; document.addEventListener('click', (e) => {
             const cle = e.target.closest && e.target.closest('[data-cle]');
             window.__clics.push(e.target.closest && e.target.closest('#bienvenue') ? 'bienvenue' : (cle && cle.dataset.cle) || e.target.tagName); }, true);""")
-        boite = o.page.locator('[data-cle="accueil-jour"]').bounding_box()
+        boite = o.page.locator('[data-cle="regime"]').bounding_box()  # un bouton de l'Accueil, juste sous l'écran de bienvenue
         o.page.mouse.click(boite["x"] + boite["width"] / 2, boite["y"] + boite["height"] / 2)
         o.page.wait_for_selector("#bienvenue", state="detached", timeout=3000)
         assert o.page.evaluate("window.__clics") == ["bienvenue"], "le toucher est pour l'écran de bienvenue, pas pour le bouton dessous"
+        assert o.page.get_attribute('[data-cle="regime"]', "aria-expanded") == "false", "le bouton dessous n'a rien reçu"
         assert o.page.get_attribute('#onglets [data-onglet="home"]', "aria-current") == "page", "l'accueil est toujours là"
 
 
@@ -332,5 +333,5 @@ def test_sans_le_fichier_javascript_l_ecran_s_efface_quand_meme(chromium, tmp_pa
     with Ouverte(chromium, chemin) as o:
         o.attendre_l_application()
         o.page.wait_for_function("() => { const e = document.getElementById('bienvenue'); return !!e && getComputedStyle(e).visibility === 'hidden'; }", timeout=6000)
-        o.page.click('#onglets [data-onglet="today"]')
-        assert o.page.get_attribute('#onglets [data-onglet="today"]', "aria-current") == "page"
+        o.page.click('#onglets [data-onglet="markets"]')
+        assert o.page.get_attribute('#onglets [data-onglet="markets"]', "aria-current") == "page"

@@ -6,6 +6,7 @@ le sert à `/api/instantane`. Les textes de dates sont préparés ici, en heure 
 from __future__ import annotations
 
 import json
+import math
 from datetime import timedelta
 
 import pandas as pd
@@ -46,6 +47,13 @@ def _jour_utc(instant) -> pd.Timestamp:
 def leger(lectures: list) -> list:
     """Ce que l'écran lit d'un signal : le nom, la famille et le niveau viennent du catalogue."""
     return [{"id": x["id"], "etat": x["etat"], "detail": x["detail"], "source": x["source"]} for x in lectures]
+
+
+def variation(maintenant: float, avant: float) -> float | None:
+    """Variation relative entre deux prix, en fraction (0,021 = +2,1 %). None si le prix de départ n'est pas exploitable."""
+    if not (math.isfinite(maintenant) and math.isfinite(avant) and avant > 0):
+        return None
+    return float(maintenant / avant - 1)
 
 
 def compact(x, chiffres: int = 7):
@@ -230,7 +238,11 @@ def construire(app, *, nb_jours: int = JOURS_HISTORIQUE) -> dict:
     etat = {"actifs_pris": set(), "risque_ouvert": 0.0, "nb_positions": 0, "repli": 0.0, "suspendus": set()}
     detail_jour = pr.calculer(marche, app.ind, app.fournisseur, instant, etat, app.regle, app.drapeaux, app.mode, detaille=True)
     prix = marche.prix(instant)
-    actifs = [{"symbole": s, "nom": NOMS[s], "prix": float(prix[marche.col(s)])} for s in marche.symboles]
+    # Variations lues comme le prix lui-même : clôture de la dernière bougie terminée, 24 heures et 7 jours avant l'instant du calcul.
+    prix_24h, prix_7j = marche.prix(instant - pd.Timedelta(hours=24)), marche.prix(instant - pd.Timedelta(days=7))
+    actifs = [{"symbole": s, "nom": NOMS[s], "prix": float(prix[marche.col(s)]),
+               "var_24h": variation(float(prix[marche.col(s)]), float(prix_24h[marche.col(s)])),
+               "var_7j": variation(float(prix[marche.col(s)]), float(prix_7j[marche.col(s)]))} for s in marche.symboles]
 
     reponses = {"trade": {i: _reponses_trade(app_t) for i, app_t in ((i, j.trade(i)) for i in trades) if "lectures" in trades[i]},
                 "jour": {d["jour"]: _reponses_jour(d, bilans["all"]) for d in jours if d["aucun_trade"]},

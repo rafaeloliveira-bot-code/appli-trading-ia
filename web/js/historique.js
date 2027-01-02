@@ -1,6 +1,7 @@
 "use strict";
-/* Écran « Historique » : les propositions (jamais modifiées ni effacées) et le bilan, en R net de frais.
-   Le taux de réussite s'affiche toujours avec sa marge, et « Trop peu de trades pour conclure » tant qu'il y en a moins de 100. */
+/* Écran « Historique » : les propositions (jamais modifiées ni effacées), regroupées par mois, et le bilan, en R net de frais.
+   Le taux de réussite s'affiche toujours avec sa marge, et « Trop peu de trades pour conclure » tant qu'il y en a moins de 100.
+   Tant qu'aucune proposition n'a été faite, l'écran montre à la place les jours calculés, un par ligne. */
 const PERIODES = [["30", "30 jours"], ["90", "3 mois"], ["all", "Tout"]];
 const FILTRES_HIST = [["tous", "Toutes"], ["cours", "En cours"], ["gagnees", "Gagnées"], ["perdues", "Perdues"], ["expirees", "Expirées"], ["suivies", "Suivies"]];
 const PAGE_HIST = 30;
@@ -25,6 +26,21 @@ function resumeTrade(t) {
   return `Entrée prévue ${fmtPrix(t.entree)} · stop ${fmtPrix(t.stop_actuel || t.stop_initial)}`;
 }
 
+const MOIS_PARIS = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", month: "long", year: "numeric" });
+function moisDe(t) {
+  const m = MOIS_PARIS.format(new Date(t.cree_le));
+  return m.charAt(0).toUpperCase() + m.slice(1);
+}
+
+/* Les chiffres de la période choisie, en haut de la liste : de quoi savoir où l'on est avant de filtrer. */
+function resumeHist(periode) {
+  const n = (f) => periode.filter(f).length;
+  return h("div", { class: "resume-hist", "data-cle": "resume-hist" },
+    h("span", { class: "valeur" }, pluriel(periode.length, "proposition", "propositions")),
+    h("span", { class: "petit discret" }, [pluriel(n((t) => t.statut === "termine"), "terminée", "terminées"),
+      pluriel(n((t) => t.statut === "expiree"), "expirée", "expirées"), `${n((t) => t.statut === "proposee" || t.statut === "ouvert")} en cours`].join(" · ")));
+}
+
 function ligneRegistre() {
   const r = App.D.meta.registre;
   return h("p", { class: "registre" + (r.ok ? "" : " alerte"), role: r.ok ? null : "alert" },
@@ -41,15 +57,33 @@ function ligneProp(t) {
   h("span", { class: "res " + r.classe }, r.texte));
 }
 
-function vueListe(ct) {
-  const debut = debutPeriode(ETAT.histPeriode);
-  const tous = App.listeTrades.filter((t) => (!debut || t.cree_le >= debut) && filtreHist(t, ETAT.histFiltre));
+/* Les propositions visibles, un groupe par mois (le titre donne le nombre de propositions du mois pour le filtre choisi). */
+function listeParMois(tous, visibles) {
+  const total = new Map();
+  for (const t of tous) total.set(moisDe(t), (total.get(moisDe(t)) || 0) + 1);
+  const racine = h("div", { class: "historique-mois" });
+  let groupe = null, courant = null;
+  for (const t of visibles) {
+    const m = moisDe(t);
+    if (m !== courant) {
+      courant = m;
+      racine.append(h("h3", { class: "mois" }, `${m} · ${pluriel(total.get(m), "proposition", "propositions")}`));
+      groupe = h("div", { class: "liste-prop" });
+      racine.append(groupe);
+    }
+    groupe.append(ligneProp(t));
+  }
+  return racine;
+}
+
+function vueListe(ct, periode) {
+  const tous = periode.filter((t) => filtreHist(t, ETAT.histFiltre));
   const visibles = tous.slice(0, PAGE_HIST * ETAT.histPages);
   ct.append(h("div", { class: "puces", role: "group", "aria-label": "Filtre des propositions" }, FILTRES_HIST.map(([id, lib]) =>
     h("button", { type: "button", class: "puce", "data-cle": "fh-" + id, "aria-pressed": String(ETAT.histFiltre === id),
       onclick: () => { ETAT.histFiltre = id; ETAT.histPages = 1; App.rendre(); } }, lib))));
-  ct.append(h("p", { class: "petit discret" }, `${pluriel(tous.length, "proposition", "propositions")} sur la période.`));
-  ct.append(tous.length ? h("div", { class: "liste-prop" }, visibles.map(ligneProp)) : h("section", { class: "carte" }, h("p", {}, "Aucune proposition ne correspond à ce filtre.")));
+  if (ETAT.histFiltre !== "tous") ct.append(h("p", { class: "petit discret" }, `${pluriel(tous.length, "proposition affichée", "propositions affichées")} avec ce filtre.`));
+  ct.append(tous.length ? listeParMois(tous, visibles) : h("section", { class: "carte" }, h("p", {}, "Aucune proposition ne correspond à ce filtre.")));
   if (visibles.length < tous.length) {
     ct.append(h("button", { type: "button", class: "bouton contour", "data-cle": "plus", onclick: () => { ETAT.histPages += 1; App.rendre(); } },
       `Voir plus (${tous.length - visibles.length} restantes)`));
@@ -84,16 +118,37 @@ function vueBilan(ct) {
     h("button", { type: "button", class: "bouton contour", onclick: () => App.ouvrirAssistant({ question: "bilan" }) }, "Demander à l'IA")));
 }
 
+/* Une ligne par jour calculé : ce qui s'affiche tant que la tendance n'a rien déclenché. Un toucher ouvre ce jour dans l'Accueil. */
+function ligneJour(j) {
+  const n = j.propositions.length, bilan = n ? pluriel(n, "proposition", "propositions") : "Aucun trade";
+  return h("button", { type: "button", class: "ligne-prop", "data-cle": "jour-" + j.jour, "aria-label": `${j.jour_txt}, ${j.bandeau.titre}, ${bilan.toLowerCase()}. Voir ce jour.`,
+    onclick: () => { ETAT.jour = j.jour; App.aller("home"); } },
+  h("span", { class: "principal" }, h("span", { class: "gras" }, j.jour_txt), h("span", { class: "petit discret" }, j.bandeau.titre)),
+  h("span", { class: "res" }, bilan));
+}
+
+function vueJoursCalcules(ct) {
+  const jours = App.D.jours, depuis = jours[0].jour_txt, jusqua = jours[jours.length - 1].jour_txt;
+  ct.append(h("section", { class: "carte", "data-cle": "aucune-proposition" }, h("h2", {}, "Historique"),
+    h("p", {}, `Aucune proposition pour l'instant. ${pluriel(jours.length, "jour calculé", "jours calculés")}${jours.length > 1 ? `, du ${depuis} au ${jusqua}` : `, le ${depuis}`}, sans aucun trade.`),
+    h("p", { class: "petit discret" }, "C'est un résultat normal : une proposition n'apparaît que quand la tendance se déclenche. Elle viendra s'inscrire ici, mois par mois.")));
+  ct.append(h("h3", { class: "mois" }, "Jours calculés"), h("div", { class: "liste-prop" }, jours.slice().reverse().map(ligneJour)));
+}
+
 App.ecrans.history = {
   rendre(ct) {
+    const pied = () => ct.append(ligneRegistre(), h("p", { class: "petit discret" }, App.D.meta.textes.journal + (estFictif() ? " Exemples fictifs : prix simulés." : "")));
+    if (!App.listeTrades.length) { vueJoursCalcules(ct); pied(); return; } // rien à filtrer ni à comparer : les jours calculés tiennent lieu d'historique
+    const debut = debutPeriode(ETAT.histPeriode), periode = App.listeTrades.filter((t) => !debut || t.cree_le >= debut);
     const vue = (id, lib) => h("button", { type: "button", class: "puce", "data-cle": "hv-" + id, "aria-pressed": String(ETAT.histVue === id),
       onclick: () => { ETAT.histVue = id; ETAT.detail = null; App.rendre(); } }, lib);
     ct.append(h("section", { class: "carte" }, h("h2", {}, "Historique"),
       h("div", { class: "puces", role: "group", "aria-label": "Vue" }, vue("liste", "Propositions"), vue("bilan", "Bilan")),
       h("div", { class: "puces", role: "group", "aria-label": "Période" }, PERIODES.map(([id, lib]) =>
         h("button", { type: "button", class: "puce", "data-cle": "hp-" + id, "aria-pressed": String(ETAT.histPeriode === id),
-          onclick: () => { ETAT.histPeriode = id; ETAT.histPages = 1; App.rendre(); } }, lib)))));
-    if (ETAT.histVue === "bilan") vueBilan(ct); else vueListe(ct);
-    ct.append(ligneRegistre(), h("p", { class: "petit discret" }, App.D.meta.textes.journal + (estFictif() ? " Exemples fictifs : prix simulés." : "")));
+          onclick: () => { ETAT.histPeriode = id; ETAT.histPages = 1; App.rendre(); } }, lib))),
+      ETAT.histVue === "bilan" ? null : resumeHist(periode)));
+    if (ETAT.histVue === "bilan") vueBilan(ct); else vueListe(ct, periode);
+    pied();
   },
 };

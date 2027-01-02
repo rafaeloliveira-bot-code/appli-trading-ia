@@ -10,7 +10,7 @@ HTML, CSS et JavaScript simples, **sans dépendance ni étape de compilation**. 
 
 Les données ne contiennent qu'un instantané : `meta.jour_courant` est le dernier jour calculé (aujourd'hui, la simulation s'arrête au 17 décembre 2026). La page n'a pas d'horloge de calcul. Elle compare seulement ce jour à la date réelle à Paris (`joursDeRetard()` dans `donnees.js`) :
 
-- **à jour** : l'écran « Aujourd'hui » parle d'aujourd'hui ;
+- **à jour** : l'Accueil parle d'aujourd'hui ;
 - **en retard** : un avis « Dernier calcul : 17 déc. » s'affiche en haut, les libellés passent à « dernier calcul » et « Aucun trade au dernier calcul ». Rien n'est présenté comme du jour même.
 
 Elle ne fabrique jamais de nouveau jour ni de nouveau trade : seul un nouveau calcul le peut (voir `docs/mise_a_jour.md`).
@@ -36,8 +36,10 @@ Le vocabulaire suit `meta.donnees` (`estFictif()` dans `donnees.js`) :
 | `graphique.js` | graphique d'un trade (zones, entrée en trait plein, stop en pointillé, bougies creuses = jour en hausse) et courbe du bilan |
 | `signaux_ui.js` | carte d'un signal, barre de décompte |
 | `detail.js` | détail d'une proposition : « Et si ? », signaux pour/contre, instrument, résultat, suivi |
-| `accueil.js` | l'écran d'ouverture : bienvenue, état du dernier calcul, raccourcis, mode d'emploi (voir « Accueil » ci-dessous) |
-| `aujourdhui.js`, `signaux.js`, `historique.js`, `apprendre.js` | les quatre autres écrans |
+| `aujourdhui.js` | les blocs du jour, sans écran à eux : régime du marché, choix du jour ou démonstration, avis de retard, carte d'une proposition, « Pourquoi pas de trade ? », proposition écartée, propositions expirées, invitation aux alertes. L'Accueil les assemble. |
+| `marches.js` | l'onglet Marchés et l'aperçu de l'Accueil (voir « Marchés » ci-dessous) |
+| `accueil.js` | l'Accueil, qui est l'écran du jour : bienvenue, blocs du jour, aperçu des marchés, outils, mode d'emploi (voir « Accueil » ci-dessous) |
+| `signaux.js`, `historique.js`, `apprendre.js` | les trois autres écrans |
 | `feuilles.js` | feuilles modales (assistant, notifications) et colonne de l'assistant |
 | `app.js` | navigation, mises en page, démarrage |
 
@@ -59,35 +61,65 @@ Au lancement, avant tout le reste, un écran plein écran montre **le logo seul*
 
 ## Accueil
 
-L'application s'ouvre sur l'onglet **Accueil** (`ETAT.onglet` vaut `"home"` au départ). Il ne calcule rien : tout vient de l'instantané déjà chargé, avec les textes de l'écran « Aujourd'hui ».
+L'application s'ouvre sur l'onglet **Accueil** (`ETAT.onglet` vaut `"home"` au départ). C'est **l'écran du jour** : l'ancien écran « Aujourd'hui » y a été fusionné, pour qu'il n'y ait plus deux écrans qui disent la même chose. L'ancien nom reste un alias : `App.aller("today")` et les messages dont `vers.onglet` vaut `"today"` (notifications déjà envoyées, boîte de réception) ouvrent l'Accueil. Il ne calcule rien : tout vient de l'instantané déjà chargé.
 
-De haut en bas :
+De haut en bas (entre parenthèses, le `data-cle` du bloc quand il en a un) :
 
-1. **Avis de retard**, seulement si la date réelle a dépassé le dernier calcul (même carte et même règle que « Aujourd'hui »).
-2. **Bloc bleu** : « Bienvenue sur Wikitrade », puis en grand « Aucun trade aujourd'hui » ou « N propositions aujourd'hui », une phrase d'explication, la ligne « Calcul du … à 09:00 » et un bouton (« Voir pourquoi », « Voir le détail du jour » ou, en retard, « Voir le dernier calcul ») qui ouvre « Aujourd'hui » sur le dernier calcul.
-3. **Régime du marché** (même bloc dépliable que sur « Aujourd'hui »), puis **un résumé par proposition du jour** : actif, niveau de preuve, entrée, stop, état. « Voir pourquoi » ouvre le détail de *cette* proposition.
-4. **Explorer** : un raccourci par écran (Signaux, Historique, Apprendre) et deux outils sans onglet, les **alertes** (ouvre les réglages, n'active rien) et **Demander à l'IA**.
-5. **Comment ça marche** : trois étapes numérotées (la numérotation est justifiée : c'est une suite).
-6. **Ce que l'application ne fait pas** : aucun ordre, aucun conseil personnel, aucune promesse. Puis la note sur la nature des données, en petit.
+1. **Avis de retard** (`retard`), seulement si la date réelle a dépassé le dernier calcul.
+2. **Bloc bleu** : « Bienvenue sur Wikitrade », puis en grand « Aucun trade aujourd'hui » ou « N propositions aujourd'hui », une phrase d'explication et la ligne « Calcul du … à 09:00 ». Il n'a pas de bouton : le détail est juste dessous.
+3. **Régime du marché** (`regime`), dépliable : « Qu'est-ce que ça change ? ».
+4. **Démonstration** (données fictives : scénarios et choix du jour) ou simple **choix du jour** (données réelles, s'il y a plusieurs jours).
+5. **Le jour** : une carte par proposition (entrée, stop de sécurité, prix en direct simulé, graphique, « Voir pourquoi », « Demander à l'IA »), ou « Pourquoi pas de trade ? » avec ses raisons ; puis « Proposition écartée » (`ecartee`) s'il y en a une, puis les propositions expirées. La proposition écartée passe après les propositions : elle éclaire ce qui précède, l'écran s'ouvre sur l'essentiel. Chaque bouton « Voir pourquoi » porte le nom de sa proposition (« Voir pourquoi · BTC, achat »), pour qu'un lecteur d'écran distingue deux propositions.
+6. **Invitation aux alertes** (`invitation-alertes`), seulement un jour avec proposition et quand les alertes sont coupées. Un jour sans trade a déjà son bouton dans « Pourquoi pas de trade ? » : **il n'y a jamais deux invitations** à l'écran.
+7. **Marchés** : les cinq cryptos qui ont le plus bougé en 24 h et « Voir les 20 cryptos » (seulement pour le dernier calcul, voir plus bas).
+8. **Outils** : deux lignes, les **alertes** (ouvre les réglages, n'active rien) et **Demander à l'IA**. Les autres écrans sont dans la barre du bas.
+9. **Comment ça marche** : trois étapes numérotées (la numérotation est justifiée : c'est une suite).
+10. **Ce que l'application ne fait pas** : aucun ordre, aucun conseil personnel, aucune promesse. Puis la note sur la nature des données, en petit.
 
 Règles :
 
-- L'Accueil parle **toujours du dernier calcul** (`meta.jour_courant`), quel que soit le jour choisi dans la démonstration de « Aujourd'hui ». Le bouton du bloc bleu remet ce jour avant de changer d'écran.
-- **En retard**, rien n'est présenté comme étant du jour : « au dernier calcul » remplace « aujourd'hui », et le régime et les résumés de propositions disparaissent (ils restent sur « Aujourd'hui », sous l'avis).
+- L'Accueil suit **le jour choisi** (`ETAT.jour`, le dernier calcul au départ). Pour un autre jour, le bloc bleu dit « Un calcul passé » et « ce jour-là », sans phrase d'explication, et l'aperçu des marchés disparaît : les prix n'existent que pour le dernier calcul.
+- **En retard**, rien n'est présenté comme étant du jour : l'avis passe en tête, « au dernier calcul » remplace « aujourd'hui » (bloc bleu, choix du jour, scénario « Dernier calcul ») et la phrase d'explication disparaît.
 - Aucune statistique de performance sur l'Accueil : elles restent dans « Historique ».
 - Après un changement d'écran depuis un bouton de la page, le focus passe au contenu (`#principal`).
 - Les textes écrits dans `accueil.js` passent par `typo()` : espace insécable avant « : ; ! ? » et dans les guillemets.
-- Sur grand écran, pas de colonne de détail sur l'Accueil ; l'assistant (à partir de 1 024 px) parle du dernier calcul, ou de la première proposition du jour s'il y en a une.
+- À partir de 600 px, l'Accueil a une colonne de détail : la première proposition du jour s'y ouvre d'emblée. L'assistant (à partir de 1 024 px) suit ce qui est affiché : la proposition ouverte, sinon le jour.
+
+## Marchés
+
+Onglet `markets` (`js/marches.js`) : les 20 cryptos suivies, chacune avec son prix et sa variation.
+
+- **Prix du dernier calcul, jamais en direct.** Le texte du haut le dit : « Prix du calcul du … à 09:00, pas en direct. » Un prix en direct n'aurait pas de source ici, et un prix simulé à côté de prix réels serait trompeur.
+- **Variation sur 24 h ou 7 jours** (deux puces, `ETAT.marchePeriode`, 24 h au départ). Elle vient de l'instantané : `actifs[].var_24h` et `var_7j`, en fractions, calculées par `appli/instantane.py` comme le prix lui-même (clôture de la dernière bougie terminée, 24 heures et 7 jours avant l'instant du calcul). `null` si le prix de départ manque : la page écrit « — ».
+- **▲ bleu en hausse, ▼ orange en baisse, ● gris sous 0,05 %.** La flèche et le signe (le vrai moins « − ») disent le sens : la couleur ne le dit jamais seule. Chaque ligne a un nom accessible complet (« Bitcoin (BTC), 43 210 $, en hausse de 2,1 % sur 24 h. Voir ses signaux. »).
+- Toucher une ligne ouvre **les signaux de cette crypto** (onglet Signaux, crypto choisie, filtre « tous »). Une pastille « Proposition » marque les cryptos qui ont une proposition au dernier calcul.
+- L'aperçu de l'Accueil reprend les mêmes lignes pour les cinq cryptos qui ont le plus bougé en 24 h (en valeur absolue), suivies de « Voir les 20 cryptos ».
+
+## Historique
+
+- **Propositions regroupées par mois** (« Décembre 2026 · 3 propositions »), le mois se lisant à l'heure de Paris. Le titre compte les propositions du mois pour le filtre choisi.
+- **Un résumé en haut** : le nombre de propositions de la période, terminées, expirées, en cours. Il ne dit rien de la performance : celle-ci est dans l'onglet « Bilan ».
+- **Filtres** (Toutes, En cours, Gagnées, Perdues, Expirées, Suivies) : ils ne s'affichent qu'à côté d'une liste qui existe. Tant qu'**aucune proposition** n'a été faite (c'est le cas des données réelles au début), l'écran dit « Aucune proposition pour l'instant » et montre **une ligne par jour calculé** : un toucher ouvre ce jour dans l'Accueil. Le mois n'y est pas un titre vide.
+- La période par défaut est « Tout » (`ETAT.histPeriode`), pour ne pas cacher de propositions anciennes.
+- Le registre (« Registre intact · N lignes ») reste en bas.
 
 ## Mises en page
 
-- **< 600 px** : cinq onglets en bas (Accueil, Aujourd'hui, Signaux, Historique, Apprendre) ; le détail d'une proposition recouvre l'écran (le reste est `inert`).
+- **< 600 px** : cinq onglets en bas (Accueil, Marchés, Signaux, Historique, Apprendre) ; le détail d'une proposition recouvre l'écran (le reste est `inert`).
 - **600–1 024 px** : liste et détail côte à côte.
 - **> 1 024 px** : liste, détail et assistant.
 
+## Texte des graphiques
+
+Les dessins sont des SVG de 640 unités de large, réduits à la largeur de leur colonne (environ 320 px sur un téléphone). Un texte de 11 unités y tomberait à 5 ou 6 px, illisible. `graphique.js` part donc de la **taille voulue à l'écran, 11,5 px**, et la ramène en unités du dessin : `tailleDuTexte(largeurPx) = clamp(round(11,5 × 640 / largeurPx), 11, 34)`. La largeur vient de la colonne réelle (`largeurDuDessin()`), et la taille passe au CSS par la variable `--taille-etiq` du SVG. Les marges, l'espacement des libellés et la hauteur des lignes suivent cette taille.
+
+- Quand le dessin est très réduit (`taille > 14`), les noms de zones disparaissent du tracé : la légende les dit déjà.
+- Les libellés d'entrée, de stop, de sortie et de dates sont placés sans se chevaucher et restent dans le dessin (`placer`, `borner`) ; le texte de la courbe du bilan suit la même règle.
+- `tests/test_graphique.py` mesure dans un navigateur, à 320, 360, 390, 820, 1 024 et 1 440 px : texte d'au moins 11 px à l'écran, aucun chevauchement de libellés, rien hors du dessin.
+
 ## Couleurs et accessibilité
 
-- Jetons de couleur définis sur `:root` (clair), redéfinis pour le sombre sous `@media (prefers-color-scheme: dark)` (gardé par `:root:not([data-theme="light"])`) **et** sous `:root[data-theme="dark"]`. `outils/contrastes.py` (et `tests/test_contrastes.py`) vérifie 45 paires dans les trois cas (135 contrôles) : texte ≥ 4,5:1, traits et contours ≥ 3:1.
+- Jetons de couleur définis sur `:root` (clair), redéfinis pour le sombre sous `@media (prefers-color-scheme: dark)` (gardé par `:root:not([data-theme="light"])`) **et** sous `:root[data-theme="dark"]`. `outils/contrastes.py` (et `tests/test_contrastes.py`) vérifie 44 paires dans les trois cas (132 contrôles) : texte ≥ 4,5:1, traits et contours ≥ 3:1.
 - Zones du graphique en **bleu et orange**, jamais rouge/vert ; la couleur n'est jamais le seul indice (hachures « sous le stop », libellés, légende).
 - Cibles tactiles d'au moins 44 px, focus visible, `prefers-reduced-motion` respecté, `role="meter"` sur les jauges, pas de `aria-live` sur le prix en direct.
 - Gouttières de 16 px au moins, zones sûres des téléphones (`env(safe-area-inset-*)`), aucun défilement horizontal de 360 à 1 440 px (contrôlé).

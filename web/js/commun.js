@@ -38,7 +38,7 @@ function nouvelId(prefixe) { compteurId += 1; return prefixe + compteurId; }
 /* ---------- icônes (tracés simples, héritent de la couleur du texte) ---------- */
 const ICONES = {
   home: "M3 11.5L12 4l9 7.5M5.5 10v10h13V10M10 20v-5.5h4V20",
-  today: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  markets: "M3 17l6-6 4 4 8-8M15 7h6v6",
   signals: "M5 20V10M12 20V4M19 20v-7",
   history: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
   learn: "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM19 19v2H6",

@@ -24,7 +24,7 @@ Tous les textes de date sont déjà en heure de Paris (`"13 déc. à 09:00"`) : 
 | `regle` | `k_atr` {T: 3.0, M: 2.5}, `frais`, `max_positions`, `seuil_suspension_r` (−41), `trades_pour_conclure` (100) |
 | `jours` | 45 derniers calculs, du plus ancien au plus récent (le dernier = `jour_courant`). Voir 2.1 |
 | `trades` | dictionnaire `id → trade` : les 159 propositions depuis le début. Voir 2.2 |
-| `actifs` | `[{symbole, nom, prix}]` : les 20 cryptos et leur prix à l'instant de l'instantané (point de départ du prix « en direct » simulé) |
+| `actifs` | `[{symbole, nom, prix, var_24h, var_7j}]` : les 20 cryptos et leur prix à l'instant de l'instantané (point de départ du prix « en direct » simulé). `var_24h` et `var_7j` sont des fractions (0,021 = +2,1 %) calculées comme le prix : clôture de la dernière bougie terminée, 24 heures et 7 jours avant l'instant du calcul ; `null` si le prix de départ manque. Onglet Marchés et aperçu de l'Accueil. **Ce sont des prix du calcul, pas des prix en direct.** |
 | `signaux_actifs` | `{symbole: {compte, lectures}}` : les 10 signaux de chacun des 20 actifs, pour le dernier jour (écran Signaux, sélecteur d'actif) |
 | `catalogue` | les 10 signaux : `id, nom, famille, role, preuve, niveau` ("B" pour tous ; aucun n'est "A") |
 | `ecartes` | les signaux écartés : `nom, pourquoi, niveau` |
@@ -72,7 +72,7 @@ Signaux : `etat` ∈ **"Pour", "Neutre", "Contre", "Risque", "Indisponible"**. �
 ### 2.4 Un message (`messages[i]`)
 
 `id`, `type` (new, raise, stop, exp, suspend, digest), `portee` ("tous" ou "suivis" : seuls ceux qui suivent le trade reçoivent les `raise` et `stop`), `cree_le`, `groupe`, `titre`, `corps`, `trade` (id ou null),
-`vers` ({onglet: "today"|"history", jour, trade, vue: "list"|"bilan", periode}) : où mène un clic sur le message.
+`vers` ({onglet: "today"|"history", jour, trade, vue: "list"|"bilan", periode}) : où mène un clic sur le message. `"today"` ouvre l'**Accueil** (l'ancien écran « Aujourd'hui » y est fusionné) : l'identifiant est gardé tel quel pour ne pas changer le journal des messages ni les alertes déjà envoyées.
 Boîte de réception d'un client : les messages de portée « tous » + ceux de portée « suivis » dont le trade est suivi, du plus récent au plus ancien. Les réglages d'alerte **ne cachent rien** dans la boîte : ils ne règlent que les alertes du téléphone.
 « Lu / non lu » est un confort par client : `localStorage`.
 
@@ -97,14 +97,14 @@ Aucun appel réseau : l'assistant fonctionne avec l'instantané seul. (`POST /ap
 - **À ne pas ajouter** : alertes de prix fréquentes, points, tirages, classements d'utilisateurs, montant ou levier préremplis, objectifs de gain, compte à rebours pressant, couleurs rouge/vert pour gain/perte.
 - Graphique : zones « gain » (au-dessus de l'entrée), « perte possible » (entre l'entrée et le stop), « sous le stop » (trade fini) ; **bleu et orange, jamais rouge et vert** ; entrée en trait plein, stop en pointillé, pas d'objectif ; bougie creuse = jour de hausse, pleine = jour de baisse. Texte ≥ 4,5:1 de contraste, traits ≥ 3:1, couleur jamais seule (forme, texte ou motif en plus).
 - Prix « en direct » : **simulé** (dit comme tel), au plus 1 mise à jour par seconde, bouton Pause/Reprendre, ni clignotement ni son, arrêté quand la page est cachée ; il ne change jamais l'entrée ni le stop.
-- Mise en page : < 600 px : 5 onglets en bas (Accueil d'abord) ; 600–1 024 px : liste + détail ; > 1 024 px : liste + détail + assistant à droite.
+- Mise en page : < 600 px : 5 onglets en bas (Accueil, Marchés, Signaux, Historique, Apprendre) ; 600–1 024 px : liste + détail ; > 1 024 px : liste + détail + assistant à droite.
 
 ## 4. Les cinq écrans
 
 La maquette de référence (jetons, textes, structure) : `/tmp/claude-0/-home-claude/442dd8d6-d36b-5232-a17c-5e3e1e931bcb/scratchpad/maquette/project/Main.dc.html`.
-**Accueil** (écran d'ouverture : bienvenue, résultat du dernier calcul, résumé des propositions du jour, raccourcis vers les autres écrans, mode d'emploi en trois étapes, ce que l'application ne fait pas ; il ne lit que `meta`, `jours`, `trades`, `catalogue` et `actifs`) ;
-**Aujourd'hui** (bandeau de régime, trade du jour ou « Aucun trade aujourd'hui », ligne grise des expirées, invitation aux notifications) → **Détail** (prix, graphique, « Et si le prix allait à… », ce qui soutient / contredit, instrument, suivre, assistant) ;
-**Signaux** (10 signaux, filtres, cartes dépliables, signaux écartés, choix de l'actif parmi 20) ; **Historique** (propositions / bilan, périodes, filtres, lignes dépliables avec graphique, courbe, barres de santé) ; **Apprendre** (« Simuler le risque » et « Rejouer une semaine »).
+**Accueil** (l'écran du jour : bienvenue et résultat du calcul, régime du marché, une carte par proposition ou « Aucun trade aujourd'hui » et ses raisons, proposition écartée, expirées, une seule invitation aux alertes, aperçu des marchés, outils, mode d'emploi en trois étapes, ce que l'application ne fait pas ; il suit le jour choisi) → **Détail** (prix, graphique, « Et si le prix allait à… », ce qui soutient / contredit, instrument, suivre, assistant) ;
+**Marchés** (les 20 cryptos, prix du dernier calcul et variation sur 24 h ou 7 jours ; toucher une ligne ouvre ses signaux) ;
+**Signaux** (10 signaux, filtres, cartes dépliables, signaux écartés, choix de l'actif parmi 20) ; **Historique** (propositions regroupées par mois avec un résumé en haut, ou un jour calculé par ligne tant qu'il n'y a aucune proposition ; bilan, périodes, filtres, lignes dépliables avec graphique, courbe, barres de santé) ; **Apprendre** (« Simuler le risque » et « Rejouer une semaine »).
 Feuilles : **assistant IA** et **notifications** (reçues / réglages).
 
 ## 5. Routes du serveur (`appli/serveur.py`)

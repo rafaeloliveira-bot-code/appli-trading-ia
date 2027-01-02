@@ -1,5 +1,6 @@
 "use strict";
-/* Écran « Aujourd'hui » : régime du marché, démonstration (choix du jour), proposition du jour ou « Aucun trade ». */
+/* Blocs du jour : régime du marché, démonstration (choix du jour), propositions ou « Pourquoi pas de trade ? », invitation aux alertes.
+   L'ancien écran « Aujourd'hui » a été fusionné dans l'Accueil (js/accueil.js), qui assemble ces blocs. */
 
 function choisirJour(date) {
   ETAT.jour = date;
@@ -67,50 +68,45 @@ function carteTrade(t, jour) {
     h("p", { class: "petit discret" }, jour.calcule_txt),
     suite ? h("p", { class: "petit" }, suite) : null,
     h("div", { class: "rangee" },
-      h("button", { type: "button", class: "bouton", "data-id": t.id, onclick: () => App.ouvrirDetail(t.id, "today") }, "Voir pourquoi"),
+      h("button", { type: "button", class: "bouton", "data-id": t.id, "data-cle": "voir-" + t.id, "aria-label": `Voir pourquoi · ${t.actif}, ${libSens(t)}`,
+        onclick: () => App.ouvrirDetail(t.id, "home") }, "Voir pourquoi"),
       h("button", { type: "button", class: "bouton contour", onclick: () => App.ouvrirAssistant() }, "Demander à l'IA")));
 }
 
+/* Un jour sans trade : les raisons, une seule invitation aux alertes (le bloc bleu au-dessus dit déjà « Aucun trade » et la date du calcul). */
 function carteAucunTrade(jour) {
-  const auj = jour.jour === App.D.meta.jour_courant;
   const actif = App.prefs.alertes.new;
   const veille = h("button", { type: "button", class: "bouton bleu bascule", "aria-pressed": String(actif), "data-cle": "veille",
     onclick: async () => { await reglerAlerte("new", !App.prefs.alertes.new); App.rendre(); } },
   actif ? "Alerte activée · toucher pour couper" : "Me prévenir à la prochaine proposition");
   const noteVeille = actif ? noteServeurPush() : (noteAlertes() || noteServeurPush());
-  return h("section", { class: "carte" },
-    h("h2", {}, auj ? (enRetard() ? "Aucun trade au dernier calcul" : "Aucun trade aujourd'hui") : "Aucun trade ce jour-là"),
-    h("p", {}, "La tendance, qui déclenche les propositions, ne donne rien."),
-    h("p", { class: "petit discret" }, jour.calcule_txt),
+  return h("section", { class: "carte", "aria-labelledby": "titre-pourquoi" },
+    h("h2", { id: "titre-pourquoi" }, "Pourquoi pas de trade ?"),
     h("div", { class: "raisons" }, jour.raisons.map((r) => h("div", { class: "raison" }, pastilleEtat(r.etat), h("span", {}, r.label)))),
     veille,
     noteVeille ? h("p", { class: "petit discret" }, noteVeille) : null,
     h("button", { type: "button", class: "bouton contour", onclick: () => App.ouvrirAssistant({ question: "none" }) }, "Demander à l'IA pourquoi"));
 }
 
-App.ecrans.today = {
-  rendre(ct) {
-    const jour = App.jourParDate[ETAT.jour] || App.D.jours[App.D.jours.length - 1];
-    const retard = blocRetard();
-    if (retard) ct.append(retard);
-    ct.append(blocRegime(jour));
-    const demo = blocDemo();
-    if (demo) ct.append(demo);
-    if (jour.blocages.length) {
-      ct.append(h("section", { class: "carte" }, h("h3", {}, "Proposition écartée"), jour.blocages.map((b) => h("p", { class: "petit" }, b))));
-    }
-    if (jour.aucun_trade) ct.append(carteAucunTrade(jour));
-    else for (const id of jour.propositions) { const t = App.trade(id); if (t) ct.append(carteTrade(t, jour)); }
-    for (const id of jour.expirees) {
-      const t = App.trade(id);
-      if (t) ct.append(h("div", { class: "expiree" }, h("span", { class: "gras" }, `${t.actif} · ${libSens(t)}`), h("span", {}, `Expirée le ${t.expiree_txt}`),
-        h("span", { class: "petit" }, "Prix d'entrée non atteint. Aucun trade.")));
-    }
-    if (!alerteActive()) {
-      ct.append(h("section", { class: "carte info" },
-        h("p", {}, h("strong", {}, "Soyez prévenu du prochain trade."), " Votre téléphone vous demandera l'autorisation."),
-        h("button", { type: "button", class: "bouton bleu", onclick: () => App.ouvrirNotifications("reglages") }, "Activer les notifications")));
-    }
-    ct.append(h("p", { class: "petit discret" }, (App.D.meta.textes.donnees_note || App.D.meta.textes.donnees_fictives) + " " + App.D.meta.textes.journal));
-  },
-};
+/* Invitation aux alertes les jours où une proposition est affichée (un jour sans trade a déjà son bouton dans « Pourquoi pas de trade ? »). */
+function blocInvitationAlertes() {
+  if (alerteActive()) return null;
+  return h("section", { class: "carte info" },
+    h("p", {}, h("strong", {}, "Soyez prévenu du prochain trade."), " Votre téléphone vous demandera l'autorisation."),
+    h("button", { type: "button", class: "bouton bleu", "data-cle": "invitation-alertes", onclick: () => App.ouvrirNotifications("reglages") }, "Activer les notifications"));
+}
+
+/* Ce que dit un jour de calcul : propositions ou raisons du « Aucun trade », puis la proposition écartée s'il y en a une (elle éclaire ce qui précède : elle passe
+   après, pour que l'écran s'ouvre sur l'essentiel), puis les propositions expirées. */
+function blocsDuJour(ct, jour) {
+  if (jour.aucun_trade) ct.append(carteAucunTrade(jour));
+  else for (const id of jour.propositions) { const t = App.trade(id); if (t) ct.append(carteTrade(t, jour)); }
+  if (jour.blocages.length) {
+    ct.append(h("section", { class: "carte", "data-cle": "ecartee" }, h("h3", {}, "Proposition écartée"), jour.blocages.map((b) => h("p", { class: "petit" }, b))));
+  }
+  for (const id of jour.expirees) {
+    const t = App.trade(id);
+    if (t) ct.append(h("div", { class: "expiree" }, h("span", { class: "gras" }, `${t.actif} · ${libSens(t)}`), h("span", {}, `Expirée le ${t.expiree_txt}`),
+      h("span", { class: "petit" }, "Prix d'entrée non atteint. Aucun trade.")));
+  }
+}

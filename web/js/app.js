@@ -1,9 +1,10 @@
 "use strict";
 /* Démarrage : charge l'instantané, construit la navigation et gère les trois mises en page
    (< 600 px : cinq onglets en bas ; 600–1 024 px : liste + détail ; > 1 024 px : liste + détail + assistant). */
-const ONGLETS = [["home", "Accueil"], ["today", "Aujourd'hui"], ["signals", "Signaux"], ["history", "Historique"], ["learn", "Apprendre"]];
+const ONGLETS = [["home", "Accueil"], ["markets", "Marchés"], ["signals", "Signaux"], ["history", "Historique"], ["learn", "Apprendre"]];
 
 App.aller = function (onglet) {
+  if (onglet === "today") onglet = "home"; // l'ancien écran « Aujourd'hui » vit dans l'Accueil
   ETAT.onglet = onglet;
   ETAT.detail = null;
   App.rendre();
@@ -18,7 +19,7 @@ App.majMiseEnPage = function () {
   const corps = document.getElementById("corps");
   const large = window.matchMedia("(min-width: 600px)").matches;
   const tresLarge = window.matchMedia("(min-width: 1024px)").matches;
-  const avecDetail = ETAT.onglet === "today" || ETAT.onglet === "history";
+  const avecDetail = ETAT.onglet === "home" || ETAT.onglet === "history";
   corps.dataset.detail = large && avecDetail ? "oui" : "non";
   corps.dataset.assistant = tresLarge ? "oui" : "non";
   const plein = !large && !!ETAT.detail; // sur téléphone le détail couvre l'écran : le reste est mis de côté
@@ -33,9 +34,9 @@ App.rendre = function () {
   const ct = document.getElementById("principal");
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.cle : null;
   const large = window.matchMedia("(min-width: 600px)").matches;
-  if (large && ETAT.onglet === "today" && !ETAT.detail) { // sur grand écran, le détail de la proposition du jour s'affiche d'emblée
+  if (large && ETAT.onglet === "home" && !ETAT.detail) { // sur grand écran, le détail de la proposition du jour s'affiche d'emblée
     const j = App.jourParDate[ETAT.jour];
-    if (j && j.propositions.length) ETAT.detail = { id: j.propositions[0], origine: "today" };
+    if (j && j.propositions.length) ETAT.detail = { id: j.propositions[0], origine: "home" };
   }
   vider(ct);
   App.ecrans[ETAT.onglet].rendre(ct);

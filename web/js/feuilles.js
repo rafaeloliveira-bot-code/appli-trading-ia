@@ -142,10 +142,10 @@ function quandTxt(iso) {
 
 function allerVers(m) {
   const v = m.vers || {};
-  if (v.onglet === "today") {
+  if (v.onglet === "today" || v.onglet === "home") { // « today » : nom gardé dans les messages déjà enregistrés ; le jour s'affiche dans l'Accueil
     if (v.jour && App.jourParDate[v.jour]) ETAT.jour = v.jour;
-    App.aller("today");
-    if (v.trade && App.trade(v.trade)) App.ouvrirDetail(v.trade, "today");
+    App.aller("home");
+    if (v.trade && App.trade(v.trade)) App.ouvrirDetail(v.trade, "home");
   } else if (v.onglet === "history") {
     ETAT.histVue = v.vue === "bilan" ? "bilan" : "liste";
     if (v.periode) ETAT.histPeriode = v.periode;

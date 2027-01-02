@@ -52,12 +52,10 @@ def construire(instantane: Path, sortie: Path) -> int:
 
 META_RECHERCHE = (
     "Application de propositions de trades sur cryptomonnaies, présentée avec des données fictives. "
-    "On y lit la proposition du jour (entrée, stop, niveau de preuve), les dix signaux qui la justifient, "
-    "l'historique des propositions avec un bilan en R net de frais, et deux outils pour comprendre le risque. "
-    "Un écran de bienvenue avec le seul logo, puis cinq onglets (l'accueil d'abord) sur téléphone et trois colonnes sur grand écran, en thèmes clair et sombre."
+    "L'accueil donne le résultat du jour (une proposition avec entrée, stop et niveau de preuve, ou « Aucun trade » et ses raisons) et un aperçu des cryptos qui ont le plus bougé. "
+    "Les autres onglets listent les 20 cryptos suivies, les dix signaux, l'historique par mois avec un bilan en R net de frais, et deux outils pour comprendre le risque. "
+    "Un écran de bienvenue avec le seul logo, cinq onglets sur téléphone, trois colonnes sur grand écran, thèmes clair et sombre."
 )
-
-
 def construire_artefact(instantane: Path, dossier: Path) -> tuple[Path, int]:
     """Version à publier comme page unique : un fragment (la plateforme ajoute <html>, <head> et <body>) et le JSON à côté.
 

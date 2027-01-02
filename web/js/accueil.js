@@ -1,16 +1,12 @@
 "use strict";
-/* Écran « Accueil » : bienvenue, état du dernier calcul, raccourcis vers les autres écrans, mode d'emploi en trois étapes et ce que
-   l'application ne fait pas. Il ne calcule rien : tout vient de l'instantané déjà chargé, avec les mêmes textes que l'écran « Aujourd'hui ». */
+/* Écran « Accueil » : c'est l'écran du jour. Bienvenue et résultat du calcul, régime du marché, propositions (ou raisons du « Aucun trade »),
+   aperçu des marchés, alertes et assistant, mode d'emploi en trois étapes et ce que l'application ne fait pas.
+   Il ne calcule rien : tout vient de l'instantané déjà chargé. Les blocs du jour sont dans js/aujourdhui.js, l'aperçu des marchés dans js/marches.js. */
 
 /* Typographie française : espace insécable avant « : ; ! ? » et dans les guillemets, pour qu'un signe ne reste jamais seul en début de ligne.
    Réservé aux textes écrits ici ; ceux de l'instantané arrivent déjà composés. */
 function typo(texte) {
   return texte.replace(/ ([:;!?»])/g, NB + "$1").replace(/« /g, "«" + NB);
-}
-
-/* Toujours le dernier calcul, quel que soit le jour choisi dans la démonstration de l'écran « Aujourd'hui ». */
-function jourDeLAccueil() {
-  return App.jourParDate[App.D.meta.jour_courant] || App.D.jours[App.D.jours.length - 1];
 }
 
 /* Change d'écran depuis un bouton de la page : le bouton disparaît au rendu, le focus passe donc au contenu (lecteurs d'écran, clavier). */
@@ -20,44 +16,20 @@ function allerDepuisAccueil(onglet) {
   if (principal) principal.focus({ preventScroll: true });
 }
 
-/* Ouvre l'écran « Aujourd'hui » sur le dernier calcul, puis le détail d'une proposition si on en donne une. */
-function allerAuDernierCalcul(idProposition) {
-  ETAT.jour = App.D.meta.jour_courant;
-  allerDepuisAccueil("today");
-  if (idProposition && App.trade(idProposition)) App.ouvrirDetail(idProposition, "today");
-}
-
-/* Bloc bleu : le message de bienvenue et, en grand, ce que dit le dernier calcul. Rien n'y est présenté comme étant du jour si les données sont en retard. */
+/* Bloc bleu : le message de bienvenue et, en grand, ce que dit le calcul affiché. Rien n'y est présenté comme étant du jour si les données sont en retard
+   ou si l'on regarde un autre jour. */
 function blocBienvenue(jour, retard) {
-  const n = jour.propositions.length;
-  const quand = retard ? "au dernier calcul" : "aujourd'hui";
+  const n = jour.propositions.length, courant = jour.jour === App.D.meta.jour_courant;
+  const quand = !courant ? "ce jour-là" : retard ? "au dernier calcul" : "aujourd'hui";
   const titre = n ? `${pluriel(n, "proposition", "propositions")} ${quand}` : `Aucun trade ${quand}`;
-  const texte = retard ? null : typo(n
+  const texte = !courant || retard ? null : typo(n
     ? "Chaque proposition vient avec son entrée, son stop de sécurité et ses raisons. Aucune n'est une promesse de gain."
     : "La tendance, qui déclenche les propositions, ne donne rien. Un jour sans trade est un résultat normal.");
-  const bouton = retard ? "Voir le dernier calcul" : n ? "Voir le détail du jour" : "Voir pourquoi";
   return h("section", { class: "hero", "aria-labelledby": "hero-titre" },
-    h("p", { class: "hero-intro" }, "Bienvenue sur Wikitrade"),
+    h("p", { class: "hero-intro" }, courant ? "Bienvenue sur Wikitrade" : "Un calcul passé"),
     h("h2", { id: "hero-titre" }, titre),
     texte ? h("p", { class: "hero-texte" }, texte) : null,
-    h("p", { class: "hero-meta" }, jour.calcule_txt),
-    h("button", { type: "button", class: "bouton", "data-cle": "accueil-jour", onclick: () => allerAuDernierCalcul(null) }, bouton));
-}
-
-/* Résumé d'une proposition du jour : l'essentiel, puis « Voir pourquoi » ouvre le détail complet. */
-function resumeProposition(t) {
-  const dist = (t.entree - t.stop_initial) / t.entree;
-  const res = resultatTrade(t);
-  return h("article", { class: "carte", "aria-label": `${t.actif}, ${libSens(t)}` },
-    h("div", { class: "rangee espace entete-carte" },
-      h("div", { class: "titre-actif" }, avatarActif(t.actif), h("h2", {}, `${t.actif} · ${libSens(t)}`)), pastilleNiveau(t.niveau)),
-    h("div", { class: "grille2" },
-      h("div", { class: "bloc" }, h("span", { class: "etiquette" }, t.entree_immediate ? "Entrée" : "Entrée à partir de"), h("span", { class: "valeur" }, fmtPrix(t.entree))),
-      h("div", { class: "bloc" }, h("span", { class: "etiquette" }, "Stop de sécurité"), h("span", { class: "valeur" }, fmtPrix(t.stop_initial)),
-        h("span", { class: "tres-petit discret" }, MOINS + fmtPct(dist, 0)))),
-    h("div", { class: "rangee espace" },
-      h("span", { class: "res " + res.classe }, res.texte),
-      h("button", { type: "button", class: "bouton", "data-cle": "accueil-voir-" + t.id, onclick: () => allerAuDernierCalcul(t.id) }, "Voir pourquoi")));
+    h("p", { class: "hero-meta" }, jour.calcule_txt));
 }
 
 function ligneMenu(nomIcone, titre, sous, action, cle) {
@@ -67,16 +39,11 @@ function ligneMenu(nomIcone, titre, sous, action, cle) {
     h("span", { class: "suite", "aria-hidden": "true" }, icone("suite", 20)));
 }
 
-/* Un raccourci par écran, plus les deux outils qui n'ont pas d'onglet : les alertes et l'assistant. */
-function blocRaccourcis() {
-  const nbSignaux = App.D.catalogue.length, nbPropositions = App.listeTrades.length;
-  return h("section", { class: "carte", "aria-labelledby": "titre-explorer" },
-    h("h2", { id: "titre-explorer" }, "Explorer"),
+/* Les deux outils qui n'ont pas d'onglet : les alertes et l'assistant. Les autres écrans sont dans la barre du bas. */
+function blocOutils() {
+  return h("section", { class: "carte", "aria-labelledby": "titre-outils" },
+    h("h2", { id: "titre-outils" }, "Outils"),
     h("div", { class: "menu" },
-      ligneMenu("signals", "Signaux", `${pluriel(nbSignaux, "signal", "signaux")}, crypto par crypto`, () => allerDepuisAccueil("signals"), "menu-signaux"),
-      ligneMenu("history", "Historique", nbPropositions ? `${pluriel(nbPropositions, "proposition", "propositions")} et ${nbPropositions > 1 ? "leur" : "son"} bilan` : "Aucune proposition pour l'instant",
-        () => allerDepuisAccueil("history"), "menu-historique"),
-      ligneMenu("learn", "Apprendre", "Deux petits outils pour comprendre le risque", () => allerDepuisAccueil("learn"), "menu-apprendre"),
       ligneMenu("cloche", "Alertes", alerteActive() ? "Activées · toucher pour régler" : "Être prévenu d'une proposition", () => App.ouvrirNotifications("reglages"), "menu-alertes"),
       ligneMenu("chat", "Demander à l'IA", "Elle explique les calculs, sans conseil personnel", () => App.ouvrirAssistant(), "menu-ia")));
 }
@@ -109,15 +76,17 @@ function blocLimites() {
 
 App.ecrans.home = {
   rendre(ct) {
-    const jour = jourDeLAccueil(), retard = enRetard(), T = App.D.meta.textes;
+    const D = App.D, T = D.meta.textes;
+    const jour = App.jourParDate[ETAT.jour] || D.jours[D.jours.length - 1], retard = enRetard();
     const avis = blocRetard();
     if (avis) ct.append(avis);
-    ct.append(blocBienvenue(jour, retard));
-    if (!retard) {
-      ct.append(blocRegime(jour));
-      for (const id of jour.propositions) { const t = App.trade(id); if (t) ct.append(resumeProposition(t)); }
-    }
-    ct.append(blocRaccourcis(), blocEtapes(), blocLimites());
+    ct.append(blocBienvenue(jour, retard), blocRegime(jour));
+    const demo = blocDemo();
+    if (demo) ct.append(demo);
+    blocsDuJour(ct, jour);
+    if (!jour.aucun_trade) { const invitation = blocInvitationAlertes(); if (invitation) ct.append(invitation); }
+    if (jour.jour === D.meta.jour_courant) { const apercu = blocApercuMarches(); if (apercu) ct.append(apercu); } // les prix n'existent que pour le dernier calcul
+    ct.append(blocOutils(), blocEtapes(), blocLimites());
     ct.append(h("p", { class: "petit discret" }, (T.donnees_note || T.donnees_fictives) + " " + T.journal));
   },
 };
